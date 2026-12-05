@@ -18,7 +18,7 @@ import { AbstractPattern } from '@patterns/abstract.pattern';
  *
  * @example
  * ```ts
- * xExpect(value).toEqual(xExpect.closeTo(3.14, 2));
+ * expect(value).toEqual(expect.closeTo(3.14, 2));
  * ```
  *
  * @since 1.0.0
@@ -71,23 +71,43 @@ export class CloseToPattern extends AbstractPattern {
     }
 
     /**
-     * Determines whether the received value is close to the expected value within the specified precision.
+     * Determines whether the received value is a number close to the expected one.
      *
      * @param received - The value to test
+     * @returns `false` for a value that is not a number, whether or not the pattern is inverted
      *
-     * @returns True if the value is within the precision range; otherwise false (inverted if `isInverse` is true)
+     * @remarks
+     * A value that is neither a number nor a `Number` object never matches, not even under `expect.not.closeTo`, as in Jest.
+     * Every number goes through {@link AbstractPattern.matches}, which applies the inversion.
+     *
+     * @example
+     * ```ts
+     * Patterns.not.closeTo(1).matches('1'); // false
+     * Patterns.not.closeTo(1).matches(5);   // true
+     * ```
      *
      * @since 1.0.0
      */
 
-    matches(received: unknown): boolean {
-        const sample: unknown = this.expected;
+    override matches(received: unknown): boolean {
+        return (typeof received === 'number' || received instanceof Number) && super.matches(Number(received));
+    }
 
-        if (typeof received !== 'number' || typeof sample !== 'number')
-            return this.applyInverse(false);
+    /**
+     * Checks that the received number lies within the precision of the expected number.
+     *
+     * @param received - The value to test
+     * @returns `true` when the difference is below half of `10` to the power of `-precision`
+     *
+     * @remarks
+     * A received value that is not a number never matches.
+     * {@link AbstractPattern.matches} calls this method and inverts the result for a `not` pattern.
+     *
+     * @since 3.0.0
+     */
 
-        return this.applyInverse(
-            Math.abs(received - sample) < Math.pow(10, -this.precision) / 2
-        );
+    protected test(received: unknown): boolean {
+        return typeof received === 'number' && typeof this.expected === 'number'
+            && (received === this.expected || Math.abs(received - this.expected) < Math.pow(10, -this.precision) / 2);
     }
 }

@@ -91,3 +91,11 @@ describe('StringMatchingPattern', () => {
         });
     });
 });
+
+describe('the RegExp that stringMatching keeps', () => {
+    test('should give the same result for a global pattern on every call', () => {
+        const pattern = StringMatchingPattern.create(false, /a/g);
+
+        expect([ pattern.matches('a'), pattern.matches('a'), pattern.matches('a') ]).toEqual([ true, true, true ]);
+    });
+});

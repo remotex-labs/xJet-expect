@@ -74,12 +74,28 @@ describe('CloseToPattern', () => {
 
             // When normally false, inverse returns true
             expect(matcher.matches(3.2)).toBe(true);
-            expect(matcher.matches('3.14')).toBe(true);
+
+            // A value that is not a number never matches, not even inverted
+            expect(matcher.matches('3.14')).toBe(false);
         });
 
         test('returns false when value is not close enough within given precision', () => {
             const matcher = CloseToPattern.create(false, 0.3, 5);
             expect(matcher.matches(0.00005)).toBe(false);
         });
+    });
+});
+
+describe('the values that closeTo accepts', () => {
+    test('should accept a boxed Number', () => {
+        expect(CloseToPattern.create(false, 1, 2).matches(new Number(1))).toBe(true);
+    });
+
+    test('should match the same infinity', () => {
+        expect(CloseToPattern.create(false, Infinity, 2).matches(Infinity)).toBe(true);
+    });
+
+    test('should reject a value that is not a number, even when inverted', () => {
+        expect(CloseToPattern.create(true, 1, 2).matches('1')).toBe(false);
     });
 });

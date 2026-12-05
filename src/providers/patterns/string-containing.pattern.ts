@@ -17,7 +17,7 @@ import { AbstractPattern } from '@patterns/abstract.pattern';
  *
  * @example
  * ```ts
- * xExpect(value).toEqual(xExpect.stringContaining('hello'));
+ * expect(value).toEqual(expect.stringContaining('hello'));
  * ```
  *
  * @since 1.0.0
@@ -71,20 +71,21 @@ export class StringContainingPattern extends AbstractPattern {
     }
 
     /**
-     * Determines whether the received string contains the expected substring.
+     * Checks that the received string contains the expected substring.
      *
      * @param received - The string to test
+     * @returns `true` when the substring occurs in the string
      *
-     * @returns True if the string contains the substring; otherwise false (inverted if `isInverse` is true)
+     * @remarks
+     * A received value that is neither a string nor a `String` object never matches.
+     * {@link AbstractPattern.matches} calls this method and inverts the result for a `not` pattern.
      *
-     * @since 1.0.0
+     * @since 3.0.0
      */
 
-    matches(received: unknown): boolean {
-        if (typeof received !== 'string') {
-            return this.applyInverse(false);
-        }
+    protected test(received: unknown): boolean {
+        if (typeof received !== 'string' && !(received instanceof String)) return false;
 
-        return this.applyInverse(received.includes(this.expected));
+        return String(received).includes(this.expected);
     }
 }

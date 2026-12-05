@@ -24,7 +24,7 @@ import { AbstractPattern } from '@patterns/abstract.pattern';
  *
  * @example
  * ```ts
- * xExpect(value).toEqual(xExpect.any(Number));
+ * expect(value).toEqual(expect.any(Number));
  * ```
  *
  * @since 1.0.0
@@ -32,24 +32,26 @@ import { AbstractPattern } from '@patterns/abstract.pattern';
 
 export class AnyPattern extends AbstractPattern {
     /**
-     * Map of constructor names to type-checking functions for common JavaScript types.
+     * The type checks for the built-in constructors, keyed by the constructor itself.
      *
-     * Each function returns true if the given value matches the corresponding type,
-     * including primitive wrappers and arrays.
+     * @remarks
+     * A primitive never passes `instanceof`, so `any(String)` checks `typeof` as well as the wrapper object.
+     * The key is the constructor and not its name,
+     * so a user class that happens to be called `String` still matches through `instanceof`.
      *
-     * @since 1.0.0
+     * @since 3.0.0
      */
 
-    private static readonly TYPE_CHECKS: Record<string, (value: unknown) => boolean> = {
-        String: (actual) => typeof actual === 'string' || actual instanceof String,
-        Number: (actual) => typeof actual === 'number' || actual instanceof Number,
-        Function: (actual) => typeof actual === 'function' || actual instanceof Function,
-        Boolean: (actual) => typeof actual === 'boolean' || actual instanceof Boolean,
-        BigInt: (actual) => typeof actual === 'bigint' || actual instanceof BigInt,
-        Symbol: (actual) => typeof actual === 'symbol' || actual instanceof Symbol,
-        Object: (actual) => typeof actual === 'object',
-        Array: Array.isArray
-    };
+    private static readonly TYPE_CHECKS = new Map<unknown, (value: unknown) => boolean>([
+        [ String, (actual): boolean => typeof actual === 'string' || actual instanceof String ],
+        [ Number, (actual): boolean => typeof actual === 'number' || actual instanceof Number ],
+        [ Function, (actual): boolean => typeof actual === 'function' || actual instanceof Function ],
+        [ Boolean, (actual): boolean => typeof actual === 'boolean' || actual instanceof Boolean ],
+        [ BigInt, (actual): boolean => typeof actual === 'bigint' || actual instanceof BigInt ],
+        [ Symbol, (actual): boolean => typeof actual === 'symbol' || actual instanceof Symbol ],
+        [ Object, (actual): boolean => typeof actual === 'object' ],
+        [ Array, Array.isArray ]
+    ]);
 
     /**
      * Constructs a new `AnyPattern` instance with the specified expected constructor.
@@ -103,18 +105,22 @@ export class AnyPattern extends AbstractPattern {
     }
 
     /**
-     * Determines whether the received value matches the expected constructor type.
+     * Checks that the received value was made by the expected constructor.
      *
      * @param received - The value to test
-     * @returns True if the value matches the expected type; otherwise false
+     * @returns `true` when the value belongs to the expected type
      *
-     * @since 1.0.0
+     * @remarks
+     * A built-in constructor such as `String` or `Number` also accepts the primitive, which `instanceof` alone rejects.
+     * Every other constructor checks through `instanceof`.
+     * {@link AbstractPattern.matches} calls this method.
+     *
+     * @since 3.0.0
      */
 
-    matches(received: unknown): boolean {
-        if (this.expected.name in AnyPattern.TYPE_CHECKS)
-            return AnyPattern.TYPE_CHECKS[this.expected.name](received);
+    protected test(received: unknown): boolean {
+        const check = AnyPattern.TYPE_CHECKS.get(this.expected);
 
-        return received instanceof this.expected;
+        return check ? check(received) : received instanceof this.expected;
     }
 }

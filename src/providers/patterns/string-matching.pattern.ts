@@ -18,8 +18,8 @@ import { AbstractPattern } from '@patterns/abstract.pattern';
  *
  * @example
  * ```ts
- * xExpect(value).toEqual(xExpect.stringMatching('hello'));
- * xExpect(value).toEqual(xExpect.stringMatching(/world$/));
+ * expect(value).toEqual(expect.stringMatching('hello'));
+ * expect(value).toEqual(expect.stringMatching(/world$/));
  * ```
  *
  * @since 1.0.0
@@ -81,27 +81,26 @@ export class StringMatchingPattern extends AbstractPattern {
     }
 
     /**
-     * Determines whether the received string matches the expected substring or RegExp.
+     * Checks that the received string contains the expected substring or matches the expected RegExp.
      *
      * @param received - The string to test
+     * @returns `true` when the string matches
      *
-     * @returns True if the string matches; otherwise false (inverted if `isInverse` is true)
+     * @remarks
+     * A RegExp is copied before each test, so a global pattern gives the same result on every call.
+     * A received value that is neither a string nor a `String` object never matches.
+     * {@link AbstractPattern.matches} calls this method and inverts the result for a `not` pattern.
      *
-     * @since 1.0.0
+     * @since 3.0.0
      */
 
-    matches(received: unknown): boolean {
-        if (typeof received !== 'string') {
-            return this.applyInverse(false);
-        }
+    protected test(received: unknown): boolean {
+        if (typeof received !== 'string' && !(received instanceof String)) return false;
 
-        let pass: boolean;
-        if (typeof this.expected === 'string') {
-            pass = received.includes(this.expected);
-        } else {
-            pass = this.expected.test(received);
-        }
+        const text = String(received);
 
-        return this.applyInverse(pass);
+        return typeof this.expected === 'string'
+            ? text.includes(this.expected)
+            : new RegExp(this.expected).test(text);
     }
 }

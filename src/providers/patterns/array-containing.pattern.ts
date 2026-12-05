@@ -2,9 +2,7 @@
  * Imports
  */
 
-import { serialize } from '@components/serialize.component';
 import { AbstractPattern } from '@patterns/abstract.pattern';
-import { equals, isAsymmetric } from '@components/object.component';
 
 /**
  * Asymmetric matcher that checks if an array contains all expected elements.
@@ -19,7 +17,7 @@ import { equals, isAsymmetric } from '@components/object.component';
  *
  * @example
  * ```ts
- * xExpect(value).toEqual(xExpect.arrayContaining([1, 2]));
+ * expect(value).toEqual(expect.arrayContaining([1, 2]));
  * ```
  *
  * @since 1.0.0
@@ -73,55 +71,23 @@ export class ArrayContainingPattern extends AbstractPattern {
     }
 
     /**
-     * Determines whether the received array contains all expected elements.
+     * Checks that the received array holds every expected element, in any order.
      *
      * @param received - The array to test
+     * @returns `true` when each expected element matches at least one received element
      *
-     * @returns True if all expected elements are contained; otherwise false (inverted if `isInverse` is true)
+     * @remarks
+     * A received value that is not an array never matches.
+     * Each expected element may be a pattern of its own.
+     * {@link AbstractPattern.matches} calls this method and inverts the result for a `not` pattern.
      *
-     * @since 1.0.0
+     * @since 3.0.0
      */
 
-    matches(received: unknown): boolean {
-        if (!Array.isArray(received))
-            return this.applyInverse(false);
+    protected test(received: unknown): boolean {
+        if (this.expected.length === 0) return true;
 
-        const allContained = this.expected.every((expItem) =>
-            received.some((recItem) => this.matchElement(recItem, expItem))
-        );
-
-        return this.applyInverse(allContained);
+        return Array.isArray(received) && this.expected.every(item => received.some(value => this.matchValue(value, item)));
     }
 
-    /**
-     * Tests whether an item matches a matcher, supporting asymmetric matchers.
-     *
-     * @param item - The actual item to test
-     * @param matcher - The matcher or value to compare against
-     *
-     * @returns True if the item matches the matcher; otherwise false
-     *
-     * @since 1.0.0
-     */
-
-    private matchElement(item: unknown, matcher: unknown): boolean {
-        if (isAsymmetric(matcher)) return matcher.matches(item);
-
-        return equals(item, matcher);
-    }
-
-    /**
-     * Returns a string description of the expected value, supporting asymmetric matchers.
-     *
-     * @param value - The value to describe
-     * @returns A string description of the value
-     *
-     * @since 1.0.0
-     */
-
-    private describe(value: unknown): string {
-        if (isAsymmetric(value)) return value.expectedLabel;
-
-        return serialize(value, '').join(' ');
-    }
 }
