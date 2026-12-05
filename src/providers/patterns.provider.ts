@@ -12,21 +12,21 @@ import { ObjectContainingPattern } from '@patterns/object-containing.pattern';
 import { StringContainingPattern } from '@patterns/string-containing.pattern';
 
 /**
- * Collection of factory methods for creating common pattern matchers in the xJet framework.
- *
- * Provides easy access to asymmetric matcher creators for various matching strategies,
- * including positive and negated (`not`) variants.
+ * The asymmetric matcher factories that `expect` exposes as static methods.
  *
  * @remarks
- * Each factory method returns an instance of a pattern matcher configured
- * for the specified matching behavior.
- *
- * The `not` namespace provides inverse matchers that negate the match result.
+ * Each factory returns a pattern that any equality check accepts in place of a value, at any depth.
+ * The `not` group holds the same factories with the match inverted.
+ * `any` and `anything` have no inverse, since `not.anything()` could only match `null` and `undefined`.
  *
  * @example
  * ```ts
- * const pattern = Patterns.any(String);
- * const notPattern = Patterns.not.closeTo(5, 0.1);
+ * expect({ id: 1, tags: [ 'a' ] }).toEqual({
+ *     id: Patterns.any(Number),
+ *     tags: Patterns.arrayContaining([ 'a' ])
+ * });
+ *
+ * expect({ id: 2 }).toEqual(Patterns.not.objectContaining({ id: 1 })); // passes
  * ```
  *
  * @since 1.0.0
@@ -46,10 +46,7 @@ export const Patterns = {
         arrayOf: ArrayOfPattern.create.bind(null, true),
         stringMatching: StringMatchingPattern.create.bind(null, true),
         arrayContaining: ArrayContainingPattern.create.bind(null, true),
-        objectContaining: ObjectContainingPattern.create.bind(null, false),
+        objectContaining: ObjectContainingPattern.create.bind(null, true),
         stringContaining: StringContainingPattern.create.bind(null, true)
     }
 } as const;
-
-
-
