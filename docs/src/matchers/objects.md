@@ -15,39 +15,43 @@ These matchers inspect the properties, type, and structure of objects and arrays
 Checks that an object has a property at the given path, and optionally that the value there matches.
 
 ```ts
-xExpect(object).toHaveProperty(path, value?);
+expect(object).toHaveProperty(path, value?);
 ```
 
 ::: tip Supports asymmetric matchers
 The optional `value` accepts [asymmetric matchers](/guide/asymmetric).
 :::
 
-- `path` - a dot-notation string, or an array of keys, describing the property path.
-- `value` *(optional)* - the expected value at that path.
+- `path` - a dot-notation string, or an array of keys, describing the property path. An inherited property counts,
+  so `''` has a `length` and a typed array has one too.
+- `value` *(optional)* - the expected value at that path. Passing it at all turns the check on, so a falsy value
+  such as `0`, `''`, or `false`, and an explicit `undefined`, are compared too.
 
 ```ts
 // Basic checks
-xExpect({ name: 'John' }).toHaveProperty('name');
-xExpect({ user: { id: 123 } }).toHaveProperty('user.id');
+expect({ name: 'John' }).toHaveProperty('name');
+expect({ user: { id: 123 } }).toHaveProperty('user.id');
 
 // Indexing into arrays
-xExpect({ users: [ 'John', 'Jane' ] }).toHaveProperty('users.0', 'John');
-xExpect({ data: [ { id: 1 } ] }).toHaveProperty([ 'data', 0, 'id' ], 1);
+expect({ users: [ 'John', 'Jane' ] }).toHaveProperty('users.0', 'John');
+expect({ data: [ { id: 1 } ] }).toHaveProperty([ 'data', 0, 'id' ], 1);
 
 // With expected values
-xExpect({ settings: { theme: 'dark' } }).toHaveProperty('settings.theme', 'dark');
+expect({ settings: { theme: 'dark' } }).toHaveProperty('settings.theme', 'dark');
+expect({ retries: 0 }).toHaveProperty('retries', 0);
+expect({ token: undefined }).toHaveProperty('token', undefined);
 
 // Negated
-xExpect({ name: 'John' }).not.toHaveProperty('age');
+expect({ name: 'John' }).not.toHaveProperty('age');
 ```
 
 ::: info Dot notation vs array path
 Dot notation and an array of keys are equivalent. Use the array form when a key itself contains a dot.
 
 ```ts
-xExpect(obj).toHaveProperty('user.profile.name');
-xExpect(obj).toHaveProperty([ 'user', 'profile', 'name' ]);
-xExpect({ 'user.name': 'John' }).toHaveProperty([ 'user.name' ]);
+expect(obj).toHaveProperty('user.profile.name');
+expect(obj).toHaveProperty([ 'user', 'profile', 'name' ]);
+expect({ 'user.name': 'John' }).toHaveProperty([ 'user.name' ]);
 ```
 
 :::
@@ -57,31 +61,32 @@ xExpect({ 'user.name': 'John' }).toHaveProperty([ 'user.name' ]);
 Checks that a value is an instance of a class or constructor, honoring the prototype chain.
 
 ```ts
-xExpect(value).toBeInstanceOf(constructor);
+expect(value).toBeInstanceOf(constructor);
 ```
 
 ```ts
 // Built-in classes
-xExpect(new Date()).toBeInstanceOf(Date);
-xExpect([ 1, 2, 3 ]).toBeInstanceOf(Array);
-xExpect(new Map()).toBeInstanceOf(Map);
-xExpect(/abc/).toBeInstanceOf(RegExp);
+expect(new Date()).toBeInstanceOf(Date);
+expect([ 1, 2, 3 ]).toBeInstanceOf(Array);
+expect(new Map()).toBeInstanceOf(Map);
+expect(/abc/).toBeInstanceOf(RegExp);
 
 // Custom classes and inheritance
 class User {}
 class Admin extends User {}
 
-xExpect(new Admin()).toBeInstanceOf(User);  // walks the prototype chain
-xExpect(new Admin()).toBeInstanceOf(Admin);
-xExpect({}).not.toBeInstanceOf(Array);
+expect(new Admin()).toBeInstanceOf(User);  // walks the prototype chain
+expect(new Admin()).toBeInstanceOf(Admin);
+expect({}).not.toBeInstanceOf(Array);
 ```
 
 ## toContain
 
-Checks that an array includes an element, or that a string includes a substring.
+Checks that an array or any other iterable, such as a `Set` or a typed array, includes an element, or that a string
+includes a substring.
 
 ```ts
-xExpect(arrayOrString).toContain(value);
+expect(arrayOrString).toContain(value);
 ```
 
 ::: warning Reference equality for objects
@@ -89,32 +94,33 @@ With arrays of objects, `toContain` matches by **reference**, not structure. Use
 [`toContainEqual`](#tocontainequal) for deep equality.
 
 ```ts
-xExpect([ { a: 1 } ]).toContain({ a: 1 });      // fails - different reference
-xExpect([ { a: 1 } ]).toContainEqual({ a: 1 }); // passes
+expect([ { a: 1 } ]).toContain({ a: 1 });      // fails - different reference
+expect([ { a: 1 } ]).toContainEqual({ a: 1 }); // passes
 ```
 
 :::
 
 ```ts
 // Arrays of primitives
-xExpect([ 1, 2, 3 ]).toContain(2);
-xExpect([ 'apple', 'banana' ]).toContain('banana');
+expect([ 1, 2, 3 ]).toContain(2);
+expect([ 'apple', 'banana' ]).toContain('banana');
 
 // Same reference matches
 const obj = { id: 1 };
-xExpect([ obj, { id: 2 } ]).toContain(obj);
+expect([ obj, { id: 2 } ]).toContain(obj);
 
 // Strings (substring)
-xExpect('hello world').toContain('world');
-xExpect('Hello World').not.toContain('hello'); // case-sensitive
+expect('hello world').toContain('world');
+expect('Hello World').not.toContain('hello'); // case-sensitive
 ```
 
 ## toContainEqual
 
-Checks that an array contains an element that is *deeply equal* to the expected value.
+Checks that an array or any other iterable, such as a `Set`, contains an element that is *deeply equal* to the
+expected value.
 
 ```ts
-xExpect(array).toContainEqual(value);
+expect(array).toContainEqual(value);
 ```
 
 ::: tip Supports asymmetric matchers
@@ -123,23 +129,23 @@ xExpect(array).toContainEqual(value);
 
 ```ts
 // Deep equality
-xExpect([ { a: 1 }, { b: 2 } ]).toContainEqual({ a: 1 });
-xExpect([ [ 1, 2 ], [ 3, 4 ] ]).toContainEqual([ 1, 2 ]);
+expect([ { a: 1 }, { b: 2 } ]).toContainEqual({ a: 1 });
+expect([ [ 1, 2 ], [ 3, 4 ] ]).toContainEqual([ 1, 2 ]);
 
 // With asymmetric matchers
-xExpect([
+expect([
     { id: 1, name: 'John' },
     { id: 2, name: 'Jane' }
-]).toContainEqual(xExpect.objectContaining({ name: 'John' }));
+]).toContainEqual(expect.objectContaining({ name: 'John' }));
 ```
 
 ## toMatchObject
 
 Checks that an object matches a subset of expected properties, recursively. Extra properties on the received
-object are ignored.
+object are ignored. An array in `expected` must match the received array in full, including its length.
 
 ```ts
-xExpect(object).toMatchObject(expected);
+expect(object).toMatchObject(expected);
 ```
 
 ::: tip Supports asymmetric matchers
@@ -148,21 +154,21 @@ xExpect(object).toMatchObject(expected);
 
 ```ts
 // Partial match
-xExpect({ name: 'John', age: 30 }).toMatchObject({ name: 'John' });
+expect({ name: 'John', age: 30 }).toMatchObject({ name: 'John' });
 
 // Nested objects
-xExpect({
+expect({
     user: { name: 'John', profile: { role: 'admin', active: true } }
 }).toMatchObject({
     user: { name: 'John', profile: { role: 'admin' } }
 });
 
 // With asymmetric matchers
-xExpect({
+expect({
     id: 123,
     user: { name: 'John', created: new Date('2023-01-01') }
 }).toMatchObject({
-    user: { name: xExpect.stringContaining('Jo'), created: xExpect.any(Date) }
+    user: { name: expect.stringContaining('Jo'), created: expect.any(Date) }
 });
 ```
 
@@ -171,8 +177,8 @@ xExpect({
 Use [`toEqual`](/matchers/equality#toequal) when every property must match exactly.
 
 ```ts
-xExpect({ name: 'John', extra: true }).toMatchObject({ name: 'John' }); // passes
-xExpect({ name: 'John' }).not.toMatchObject({ name: 'John', age: 30 }); // missing age
+expect({ name: 'John', extra: true }).toMatchObject({ name: 'John' }); // passes
+expect({ name: 'John' }).not.toMatchObject({ name: 'John', age: 30 }); // missing age
 ```
 
 :::
@@ -183,20 +189,20 @@ xExpect({ name: 'John' }).not.toMatchObject({ name: 'John', age: 30 }); // missi
 test('API returns the correct user data', async () => {
     const response = await fetchUser(123);
 
-    xExpect(response).toMatchObject({
+    expect(response).toMatchObject({
         id: 123,
-        name: xExpect.any(String),
-        email: xExpect.stringMatching(/^.+@.+\..+$/),
-        created: xExpect.any(Date)
+        name: expect.any(String),
+        email: expect.stringMatching(/^.+@.+\..+$/),
+        created: expect.any(Date)
     });
 });
 
 test('config has the required properties', () => {
     const config = loadConfig();
 
-    xExpect(config).toHaveProperty('api.url');
-    xExpect(config).toHaveProperty('api.timeout', 5000);
-    xExpect(config).toHaveProperty('debug', false);
+    expect(config).toHaveProperty('api.url');
+    expect(config).toHaveProperty('api.timeout', 5000);
+    expect(config).toHaveProperty('debug', false);
 });
 ```
 

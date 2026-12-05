@@ -1,7 +1,7 @@
 # String Matchers
 
-String matchers assert on string content and length. `toHaveLength` also works on arrays and any value with a
-numeric `length`.
+String matchers assert on string content and length. `toHaveLength` also works on arrays, typed arrays, and any
+value with a numeric `length`.
 
 | Matcher        | Passes when                                  |
 |----------------|----------------------------------------------|
@@ -13,23 +13,23 @@ numeric `length`.
 Checks that a value has the expected `length`.
 
 ```ts
-xExpect(value).toHaveLength(length);
+expect(value).toHaveLength(length);
 ```
 
 - `length` - the expected length, as a `number` or `bigint`.
 
 ```ts
 // Strings
-xExpect('hello').toHaveLength(5);
-xExpect('').toHaveLength(0);
-xExpect('hi').not.toHaveLength(3);
+expect('hello').toHaveLength(5);
+expect('').toHaveLength(0);
+expect('hi').not.toHaveLength(3);
 
 // Arrays
-xExpect([ 'a', 'b', 'c' ]).toHaveLength(3);
-xExpect(new Array(10)).toHaveLength(10);
+expect([ 'a', 'b', 'c' ]).toHaveLength(3);
+expect(new Array(10)).toHaveLength(10);
 
 // Any value with a numeric length
-xExpect({ length: 5 }).toHaveLength(5);
+expect({ length: 5 }).toHaveLength(5);
 ```
 
 ## toMatch
@@ -37,7 +37,7 @@ xExpect({ length: 5 }).toHaveLength(5);
 Checks that a string contains a substring or matches a regular expression.
 
 ```ts
-xExpect(value).toMatch(expected);
+expect(value).toMatch(expected);
 ```
 
 - `expected` - a substring or a `RegExp` to match against.
@@ -45,21 +45,21 @@ xExpect(value).toMatch(expected);
 ### With a substring
 
 ```ts
-xExpect('hello world').toMatch('world');
-xExpect('hello world').not.toMatch('universe');
+expect('hello world').toMatch('world');
+expect('hello world').not.toMatch('universe');
 
 // Case-sensitive
-xExpect('Hello World').not.toMatch('hello');
+expect('Hello World').not.toMatch('hello');
 ```
 
 ### With a regular expression
 
 ```ts
-xExpect('hello world').toMatch(/world/);
-xExpect('Hello World').toMatch(/hello/i);
-xExpect('abc123').toMatch(/^[a-z]+\d+$/);
-xExpect('user@example.com').toMatch(/^[\w.-]+@[\w.-]+\.\w+$/);
-xExpect('hello world').not.toMatch(/^goodbye/);
+expect('hello world').toMatch(/world/);
+expect('Hello World').toMatch(/hello/i);
+expect('abc123').toMatch(/^[a-z]+\d+$/);
+expect('user@example.com').toMatch(/^[\w.-]+@[\w.-]+\.\w+$/);
+expect('hello world').not.toMatch(/^goodbye/);
 ```
 
 ::: tip Substrings vs whole-string matches
@@ -73,18 +73,18 @@ for example when validating a format rather than detecting a fragment.
 test('username has a valid length', () => {
     const username = 'johndoe';
 
-    xExpect(username).toHaveLength(7);
-    xExpect(username.length).toBeGreaterThanOrEqual(3);
-    xExpect(username.length).toBeLessThanOrEqual(20);
+    expect(username).toHaveLength(7);
+    expect(username.length).toBeGreaterThanOrEqual(3);
+    expect(username.length).toBeLessThanOrEqual(20);
 });
 
 test('validates email format', () => {
-    xExpect('user@example.com').toMatch(/^[\w.-]+@[\w.-]+\.\w+$/);
+    expect('user@example.com').toMatch(/^[\w.-]+@[\w.-]+\.\w+$/);
 });
 ```
 
 ## See also
 
 - [Numbers](/matchers/numbers) - comparing `string.length`
-- [Asymmetric matchers](/guide/asymmetric) - `xExpect.stringMatching()` and `xExpect.stringContaining()`
+- [Asymmetric matchers](/guide/asymmetric) - `expect.stringMatching()` and `expect.stringContaining()`
 - [Objects & Arrays](/matchers/objects) - `toContain` for substrings and array membership

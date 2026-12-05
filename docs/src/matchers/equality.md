@@ -7,6 +7,7 @@ presence and truthiness checks.
 |-----------------|-------------------------------|
 | `toBe`          | Strict identity (`Object.is`) |
 | `toEqual`       | Deep structural equality      |
+| `toStrictEqual` | Deep equality with same types |
 | `toBeNull`      | Value is exactly `null`       |
 | `toBeUndefined` | Value is exactly `undefined`  |
 | `toBeDefined`   | Value is not `undefined`      |
@@ -19,7 +20,7 @@ presence and truthiness checks.
 Checks strict equality with `Object.is()` - right for primitives and reference identity.
 
 ```ts
-xExpect(value).toBe(expected);
+expect(value).toBe(expected);
 ```
 
 ::: tip Supports asymmetric matchers
@@ -29,16 +30,16 @@ nested values.
 
 ```ts
 // Primitives
-xExpect(2 + 2).toBe(4);
-xExpect('hello').toBe('hello');
-xExpect(true).toBe(true);
+expect(2 + 2).toBe(4);
+expect('hello').toBe('hello');
+expect(true).toBe(true);
 
 // Same object reference
 const obj = { a: 1 };
-xExpect(obj).toBe(obj);
+expect(obj).toBe(obj);
 
 // Asymmetric matchers at the root
-xExpect(42).toBe(xExpect.any(Number));
+expect(42).toBe(expect.any(Number));
 ```
 
 ::: warning References, not structure
@@ -46,8 +47,8 @@ xExpect(42).toBe(xExpect.any(Number));
 fail - use `toEqual` for value equality.
 
 ```ts
-xExpect({ a: 1 }).toBe({ a: 1 });       // fails
-xExpect([ 1, 2, 3 ]).toBe([ 1, 2, 3 ]); // fails
+expect({ a: 1 }).toBe({ a: 1 });       // fails
+expect([ 1, 2, 3 ]).toBe([ 1, 2, 3 ]); // fails
 ```
 
 :::
@@ -57,7 +58,23 @@ xExpect([ 1, 2, 3 ]).toBe([ 1, 2, 3 ]); // fails
 Performs a deep, recursive equality check across object properties and array elements.
 
 ```ts
-xExpect(value).toEqual(expected);
+expect(value).toEqual(expected);
+```
+
+The comparison follows the `toEqual` rules of Jest:
+
+- Both values must be of the same kind, so a plain object never equals an array, a `Date`, or a `Map`.
+- A `Map` compares its entries and a `Set` its members, in any order.
+- An `Error` compares by `message`, a boxed primitive by its value, and an `ArrayBuffer` byte by byte.
+- A property holding `undefined` equals a missing property, and symbol keys count like string keys.
+- The prototype is ignored, so a class instance equals a plain object with the same properties.
+- Circular structures compare without recursing forever.
+
+```ts
+expect(new Map([[ 'k', 1 ]])).toEqual(new Map([[ 'k', 1 ]]));   // passes
+expect(new Map([[ 'k', 1 ]])).not.toEqual(new Map([[ 'k', 2 ]]));
+expect({ a: 1, b: undefined }).toEqual({ a: 1 });             // passes
+expect({}).not.toEqual([]);
 ```
 
 ::: tip Supports asymmetric matchers
@@ -66,31 +83,61 @@ Accepts [asymmetric matchers](/guide/asymmetric) at **any** level of nesting.
 
 ```ts
 // Same properties
-xExpect({ name: 'Alice', age: 30 }).toEqual({ name: 'Alice', age: 30 });
+expect({ name: 'Alice', age: 30 }).toEqual({ name: 'Alice', age: 30 });
 
 // Nested objects
-xExpect({ user: { name: 'Bob', permissions: [ 'read', 'write' ] } })
+expect({ user: { name: 'Bob', permissions: [ 'read', 'write' ] } })
     .toEqual({ user: { name: 'Bob', permissions: [ 'read', 'write' ] } });
 
 // Nested asymmetric matchers
-xExpect({
+expect({
     user: { id: 123, posts: [ { title: 'Hello' }, { title: 'World' } ] }
 }).toEqual({
     user: {
-        id: xExpect.any(Number),
-        posts: xExpect.arrayContaining([ xExpect.objectContaining({ title: 'Hello' }) ])
+        id: expect.any(Number),
+        posts: expect.arrayContaining([ expect.objectContaining({ title: 'Hello' }) ])
     }
 });
 ```
+
+## toStrictEqual
+
+Applies the rules of `toEqual` and also checks the types: every nested object must share the prototype of its
+counterpart, both sides must hold the same properties even when one holds `undefined`, and arrays must have holes at
+the same indexes.
+
+```ts
+expect(value).toStrictEqual(expected);
+```
+
+```ts
+class Point {
+    constructor(public x: number) {}
+}
+
+expect(new Point(1)).toEqual({ x: 1 });             // passes
+expect(new Point(1)).toStrictEqual({ x: 1 });       // fails - the prototypes differ
+expect(new Point(1)).toStrictEqual(new Point(1));   // passes
+
+expect([ , 1 ]).toStrictEqual([ undefined, 1 ]);    // fails - a hole is not undefined
+```
+
+When `toStrictEqual` fails but `toEqual` would pass, the failure message says that only the types or the array
+holes differ.
+
+::: tip 🎯 When to reach for it
+Use `toStrictEqual` when the type of a value is part of the contract, such as the class that a parser returns.
+Use `toEqual` when only the data matters.
+:::
 
 ## toBeNull
 
 Checks that the value is exactly `null`.
 
 ```ts
-xExpect(null).toBeNull();
-xExpect(undefined).not.toBeNull();
-xExpect(0).not.toBeNull();
+expect(null).toBeNull();
+expect(undefined).not.toBeNull();
+expect(0).not.toBeNull();
 ```
 
 ## toBeUndefined
@@ -98,9 +145,9 @@ xExpect(0).not.toBeNull();
 Checks that the value is exactly `undefined`.
 
 ```ts
-xExpect(undefined).toBeUndefined();
-xExpect(void 0).toBeUndefined();
-xExpect(null).not.toBeUndefined();
+expect(undefined).toBeUndefined();
+expect(void 0).toBeUndefined();
+expect(null).not.toBeUndefined();
 ```
 
 ## toBeDefined
@@ -108,10 +155,10 @@ xExpect(null).not.toBeUndefined();
 Checks that the value is not `undefined` - the inverse of `toBeUndefined`.
 
 ```ts
-xExpect(null).toBeDefined();
-xExpect(0).toBeDefined();
-xExpect(false).toBeDefined();
-xExpect(undefined).not.toBeDefined();
+expect(null).toBeDefined();
+expect(0).toBeDefined();
+expect(false).toBeDefined();
+expect(undefined).not.toBeDefined();
 ```
 
 ## toBeNaN
@@ -119,10 +166,10 @@ xExpect(undefined).not.toBeDefined();
 Checks that the value is `NaN`.
 
 ```ts
-xExpect(NaN).toBeNaN();
-xExpect(0 / 0).toBeNaN();
-xExpect(parseInt('not a number')).toBeNaN();
-xExpect(42).not.toBeNaN();
+expect(NaN).toBeNaN();
+expect(0 / 0).toBeNaN();
+expect(parseInt('not a number')).toBeNaN();
+expect(42).not.toBeNaN();
 ```
 
 ## toBeTruthy
@@ -130,15 +177,15 @@ xExpect(42).not.toBeNaN();
 Checks that the value is truthy in a boolean context.
 
 ```ts
-xExpect(true).toBeTruthy();
-xExpect(1).toBeTruthy();
-xExpect('hello').toBeTruthy();
-xExpect({}).toBeTruthy();
-xExpect([]).toBeTruthy();
+expect(true).toBeTruthy();
+expect(1).toBeTruthy();
+expect('hello').toBeTruthy();
+expect({}).toBeTruthy();
+expect([]).toBeTruthy();
 
-xExpect(0).not.toBeTruthy();
-xExpect('').not.toBeTruthy();
-xExpect(null).not.toBeTruthy();
+expect(0).not.toBeTruthy();
+expect('').not.toBeTruthy();
+expect(null).not.toBeTruthy();
 ```
 
 ## toBeFalsy
@@ -146,21 +193,22 @@ xExpect(null).not.toBeTruthy();
 Checks that the value is falsy in a boolean context.
 
 ```ts
-xExpect(false).toBeFalsy();
-xExpect(0).toBeFalsy();
-xExpect('').toBeFalsy();
-xExpect(null).toBeFalsy();
-xExpect(undefined).toBeFalsy();
-xExpect(NaN).toBeFalsy();
+expect(false).toBeFalsy();
+expect(0).toBeFalsy();
+expect('').toBeFalsy();
+expect(null).toBeFalsy();
+expect(undefined).toBeFalsy();
+expect(NaN).toBeFalsy();
 
-xExpect(1).not.toBeFalsy();
-xExpect('hello').not.toBeFalsy();
-xExpect({}).not.toBeFalsy();
+expect(1).not.toBeFalsy();
+expect('hello').not.toBeFalsy();
+expect({}).not.toBeFalsy();
 ```
 
-::: info toBe vs toEqual
-Use `toBe` for primitives and reference identity; use `toEqual` whenever you care about value equivalence. The
-quickest way to a confusing failure is calling `toBe` on two structurally-equal objects.
+::: info toBe vs toEqual vs toStrictEqual
+Use `toBe` for primitives and reference identity, `toEqual` when you care about value equivalence, and
+`toStrictEqual` when the types must match as well. The quickest way to a confusing failure is calling `toBe` on two
+structurally-equal objects.
 :::
 
 ## See also

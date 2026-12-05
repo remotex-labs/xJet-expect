@@ -1,6 +1,6 @@
 # Modifiers
 
-Modifiers adapt a matcher before it runs. They sit between `xExpect()` and the matcher, letting you negate an
+Modifiers adapt a matcher before it runs. They sit between `expect()` and the matcher, letting you negate an
 assertion or unwrap a Promise. They also chain, so `.resolves.not` and `.rejects.not` are valid.
 
 | Modifier    | Effect                                                     |
@@ -15,8 +15,8 @@ Inverts the assertion, so it passes when the underlying matcher would fail.
 
 ```ts
 test('verifies incorrect password is rejected', () => {
-    xExpect(authenticate('user', 'wrong_password')).not.toBeTruthy();
-    xExpect(component.getStatus()).not.toBe('ready');
+    expect(authenticate('user', 'wrong_password')).not.toBeTruthy();
+    expect(component.getStatus()).not.toBe('ready');
 });
 ```
 
@@ -27,16 +27,16 @@ the test waits for it.
 
 ```ts
 test('API request completes successfully', async () => {
-    await xExpect(api.fetchData('/users')).resolves.toMatchObject({
+    await expect(api.fetchData('/users')).resolves.toMatchObject({
         success: true,
-        count: xExpect.any(Number)
+        count: expect.any(Number)
     });
 });
 ```
 
 ::: tip Prefer async/await
 The `await` form reads more clearly than returning the assertion, and it lets you run further checks after the
-Promise resolves. Reach for `return xExpect(...).resolves...` only when the test body is a single expression.
+Promise resolves. Reach for `return expect(...).resolves...` only when the test body is a single expression.
 :::
 
 ## .rejects
@@ -60,8 +60,8 @@ function throwInPromise(): Promise<unknown> {
 }
 
 test('promise rejection patterns', async () => {
-    await xExpect(explicitReject()).rejects.toBe('error message');
-    await xExpect(throwInPromise()).rejects.toBe('error message');
+    await expect(explicitReject()).rejects.toBe('error message');
+    await expect(throwInPromise()).rejects.toBe('error message');
 });
 ```
 
@@ -69,9 +69,9 @@ Match the reason with `toBe` for an exact value, or `toThrow` for an error messa
 
 ```ts
 test('asserting on the rejection reason', async () => {
-    await xExpect(Promise.reject('validation failed')).rejects.toBe('validation failed');
-    await xExpect(Promise.reject(new Error('network error'))).rejects.toThrow('network error');
-    await xExpect(Promise.reject(new Error('network error'))).rejects.toBeInstanceOf(Error);
+    await expect(Promise.reject('validation failed')).rejects.toBe('validation failed');
+    await expect(Promise.reject(new Error('network error'))).rejects.toThrow('network error');
+    await expect(Promise.reject(new Error('network error'))).rejects.toBeInstanceOf(Error);
 });
 ```
 
@@ -85,13 +85,13 @@ failure output than comparing the whole object. See [Functions & Errors](/matche
 ```ts
 test('combined modifiers', async () => {
     // Resolves to a non-null value
-    await xExpect(storage.getSettings()).resolves.not.toBeNull();
+    await expect(storage.getSettings()).resolves.not.toBeNull();
 
     // Does not throw on valid input
-    xExpect(() => parser.parseConfig('{"valid": true}')).not.toThrow();
+    expect(() => parser.parseConfig('{"valid": true}')).not.toThrow();
 
     // Does not resolve to a specific error state
-    await xExpect(permissions.check('admin')).resolves.not.toEqual({ denied: true });
+    await expect(permissions.check('admin')).resolves.not.toEqual({ denied: true });
 });
 ```
 
