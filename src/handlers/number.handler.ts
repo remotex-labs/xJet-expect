@@ -9,9 +9,9 @@ import type { NumberOperatorType, NumericType } from '@matchers/interfaces/numbe
  * Imports
  */
 
+import { xterm } from '@remotex-labs/xansi';
 import { xJetTypeError } from '@errors/type.error';
 import { getType } from '@diff/components/diff.component';
-import { EXPECTED, RECEIVED } from '@components/color.component';
 import { ensureType, handleComparisonFailure } from '@handlers/matchers.handler';
 
 /**
@@ -41,7 +41,7 @@ export function ensurePositiveNumber(this: MatcherService, value: unknown, label
         throw new xJetTypeError({
             expectedLabels,
             assertionChain: this.assertionChain,
-            message: `${ (label === 'Received' ? RECEIVED : EXPECTED)(label) } value must be positive number`,
+            message: `${ (label === 'Received' ? xterm.lightCoral : xterm.oliveGreen)(label) } value must be positive number`,
             [label === 'Received' ? 'received' : 'expected']: { value, type: getType(value) }
         });
     }

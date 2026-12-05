@@ -2,11 +2,39 @@
  * Imports
  */
 
+import { xterm } from '@remotex-labs/xansi';
+import { DIM } from '@components/color.component';
 import { xJetTypeError } from '@errors/type.error';
 import { diffArgs } from '@diff/components/diff.component';
 import { serializeList, serializeReturnList } from '@handlers/mock.handler';
-import { CYAN, DIM, EXPECTED, INVERSE, RECEIVED } from '@components/color.component';
-import { ensureMock, serializeCallList, serializeHighlightedCalls } from '@handlers/mock.handler';
+import { ensureMock, serializeCallArgs, serializeCallList, serializeHighlightedCalls } from '@handlers/mock.handler';
+
+/**
+ * Helpers
+ */
+
+/**
+ * Runs a callback and returns the value that it threw.
+ *
+ * @param callback - The code that must throw
+ * @returns The thrown value
+ *
+ * @remarks
+ * Fails the test when the callback returns normally,
+ * so the assertions on the thrown value can never pass by accident.
+ *
+ * @since 3.0.0
+ */
+
+function thrownBy(callback: () => unknown): any {
+    try {
+        callback();
+    } catch (error) {
+        return error;
+    }
+
+    throw new Error('Expected the callback to throw');
+}
 
 /**
  * Tests
@@ -14,10 +42,6 @@ import { ensureMock, serializeCallList, serializeHighlightedCalls } from '@handl
 
 beforeAll(() => {
     xJet.mock(DIM, str => `DIM(${ str })`);
-    xJet.mock(CYAN, str => `CYAN(${ str })`);
-    xJet.mock(INVERSE, str => `INVERSE(${ str })`);
-    xJet.mock(EXPECTED, str => `EXPECTED(${ str })`);
-    xJet.mock(RECEIVED, str => `RECEIVED(${ str })`);
 });
 
 describe('ensureMock', () => {
@@ -28,7 +52,7 @@ describe('ensureMock', () => {
     test('does not throw if received has xJetMock and mock', () => {
         const context = {
             received: { xJetMock: true, mock: {} },
-            assertionChain: 'chain'
+            assertionChain: [ 'chain' ]
         } as any;
 
         expect(() => ensureMock.call(context)).not.toThrow();
@@ -37,31 +61,31 @@ describe('ensureMock', () => {
     test('throws xJetTypeError if received is missing xJetMock', () => {
         const context = {
             received: { mock: {} },
-            assertionChain: 'chain'
+            assertionChain: [ 'chain' ]
         } as any;
 
-        expect(() => ensureMock.call(context)).toThrow(TypeError);
-        expect(RECEIVED).toHaveBeenCalledWith('Received');
+        expect(() => ensureMock.call(context)).toThrow(xJetTypeError);
+        expect(() => ensureMock.call(context)).toThrow(`${ xterm.lightCoral('Received') } value must be a mock or spy function`);
     });
 
     test('throws xJetTypeError if received is missing mock', () => {
         const context = {
             received: { xJetMock: true },
-            assertionChain: 'chain'
+            assertionChain: [ 'chain' ]
         } as any;
 
-        expect(() => ensureMock.call(context)).toThrow(TypeError);
-        expect(RECEIVED).toHaveBeenCalledWith('Received');
+        expect(() => ensureMock.call(context)).toThrow(xJetTypeError);
+        expect(() => ensureMock.call(context)).toThrow(`${ xterm.lightCoral('Received') } value must be a mock or spy function`);
     });
 
     test('throws xJetTypeError if received is null or undefined', () => {
         const context = {
             received: null,
-            assertionChain: 'chain'
+            assertionChain: [ 'chain' ]
         } as any;
 
-        expect(() => ensureMock.call(context)).toThrow(TypeError);
-        expect(RECEIVED).toHaveBeenCalledWith('Received');
+        expect(() => ensureMock.call(context)).toThrow(xJetTypeError);
+        expect(() => ensureMock.call(context)).toThrow(`${ xterm.lightCoral('Received') } value must be a mock or spy function`);
     });
 
     test('includes expectedLabels in the error object', () => {
@@ -72,12 +96,10 @@ describe('ensureMock', () => {
 
         const labels = [ 'label1', 'label2' ];
 
-        try {
-            ensureMock.call(context, labels);
-        } catch (err: any) {
-            expect(err).toBeInstanceOf(xJetTypeError);
-            expect(err.message).toContain('EXPECTED(label1), EXPECTED(label2)');
-        }
+        const error = thrownBy(() => ensureMock.call(context, labels));
+
+        expect(error).toBeInstanceOf(xJetTypeError);
+        expect(error.message).toContain(`${ xterm.oliveGreen('label1') }, ${ xterm.oliveGreen('label2') }`);
     });
 });
 
@@ -139,5 +161,11 @@ describe('serializeList variants', () => {
         const result = serializeReturnList(expected, calls, 1, '->');
 
         expect(result).toContain('diffed');
+    });
+});
+
+describe('serializeCallArgs', () => {
+    test('should keep a comma inside an argument and drop only the trailing one', () => {
+        expect(serializeCallArgs([ 'a,b', 'c' ])).toBe(`${ xterm.oliveGreen('"a,b"') }, ${ xterm.oliveGreen('"c"') }`);
     });
 });

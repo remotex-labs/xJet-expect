@@ -13,6 +13,33 @@ import { handleComparisonFailure } from '@handlers/matchers.handler';
 import { ensurePositiveNumber, handleNumericComparison } from '@handlers/number.handler';
 
 /**
+ * Helpers
+ */
+
+/**
+ * Runs a callback and returns the value that it threw.
+ *
+ * @param callback - The code that must throw
+ * @returns The thrown value
+ *
+ * @remarks
+ * Fails the test when the callback returns normally,
+ * so the assertions on the thrown value can never pass by accident.
+ *
+ * @since 3.0.0
+ */
+
+function thrownBy(callback: () => unknown): any {
+    try {
+        callback();
+    } catch (error) {
+        return error;
+    }
+
+    throw new Error('Expected the callback to throw');
+}
+
+/**
  * Tests
  */
 
@@ -118,19 +145,16 @@ describe('ensurePositiveNumber', () => {
     });
 
     test('should throw xJetTypeError for negative number with label "Expected" and include correct details', () => {
-        try {
-            ensurePositiveNumber.call(matcherServiceMock as MatcherService, -1, 'Expected', [ 'MyLabel' ]);
-            throw new Error('Expected error was not thrown');
-        } catch (err: any) {
-            expect(err).toBeInstanceOf(xJetTypeError);
+        const error = thrownBy(() => ensurePositiveNumber.call(matcherServiceMock as MatcherService, -1, 'Expected', [ 'MyLabel' ]));
 
-            // The message will depend on EXPECTED() real output
-            expect(err.message).toMatch(/Expected.*value must be positive number/);
+        expect(error).toBeInstanceOf(xJetTypeError);
 
-            // The `expected` field should be set (for label === 'Expected')
-            expect(err.message).toContain('-1');
-            expect(err.message).toContain('Expected has type:  number');
-        }
+        // The message will depend on the real colored output
+        expect(error.message).toMatch(/Expected.*value must be positive number/);
+
+        // The `expected` field should be set (for label === 'Expected')
+        expect(error.message).toContain('-1');
+        expect(error.message).toContain('Expected has type:  number');
     });
 
     test('should pass through bigint values when positive', () => {

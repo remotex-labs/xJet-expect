@@ -8,11 +8,38 @@ import type { MatcherService } from '@services/matcher.service';
  * Imports
  */
 
+import { xterm } from '@remotex-labs/xansi';
 import { xJetTypeError } from '@errors/type.error';
 import { xJetExpectError } from '@errors/expect.error';
-import { EXPECTED, INVERSE, RECEIVED } from '@components/color.component';
 import { handleDiffFailure, handleFailure, serializeOneLine } from '@handlers/matchers.handler';
 import { ensureNotNullish, ensureType, handleComparisonFailure } from '@handlers/matchers.handler';
+
+/**
+ * Helpers
+ */
+
+/**
+ * Runs a callback and returns the value that it threw.
+ *
+ * @param callback - The code that must throw
+ * @returns The thrown value
+ *
+ * @remarks
+ * Fails the test when the callback returns normally,
+ * so the assertions on the thrown value can never pass by accident.
+ *
+ * @since 3.0.0
+ */
+
+function thrownBy(callback: () => unknown): any {
+    try {
+        callback();
+    } catch (error) {
+        return error;
+    }
+
+    throw new Error('Expected the callback to throw');
+}
 
 /**
  * Tests
@@ -20,11 +47,11 @@ import { ensureNotNullish, ensureType, handleComparisonFailure } from '@handlers
 
 describe('Matcher handlers', () => {
     function createMatcherService(
-        received: unknown, notModifier = false, assertionChain = [ 'matcher' ], macherName: string = ''
+        received: unknown, notModifier = false, assertionChain = [ 'matcher' ], matcherName: string = ''
     ): MatcherService {
         return {
             received,
-            macherName,
+            matcherName,
             notModifier,
             assertionChain
         } as unknown as MatcherService;
@@ -45,15 +72,13 @@ describe('Matcher handlers', () => {
             };
 
             expect(() => handleFailure.call(ms, options)).toThrow(xJetExpectError);
-            try {
-                handleFailure.call(ms, options);
-            } catch (e: any) {
-                expect(e).toBeInstanceOf(xJetExpectError);
-                expect(e.message).toContain('Info message');
-                expect(e.matcherResult?.pass).toBe(false);
-                expect(e.matcherResult?.name).toBe('testMatcher');
-                expect(e.matcherResult?.expected).toBe('bar');
-            }
+            const error = thrownBy(() => handleFailure.call(ms, options));
+
+            expect(error).toBeInstanceOf(xJetExpectError);
+            expect(error.message).toContain('Info message');
+            expect(error.matcherResult?.pass).toBe(false);
+            expect(error.matcherResult?.name).toBe('testMatcher');
+            expect(error.matcherResult?.expected).toBe('bar');
         });
 
         test('throws xJetExpectError when shouldThrow true (pass=true, notModifier=true)', () => {
@@ -71,12 +96,10 @@ describe('Matcher handlers', () => {
             };
 
             expect(() => handleFailure.call(ms, options)).toThrow(xJetExpectError);
-            try {
-                handleFailure.call(ms, options);
-            } catch (e: any) {
-                expect(e).toBeInstanceOf(xJetExpectError);
-                expect(e.message).toContain('Not message');
-            }
+            const error = thrownBy(() => handleFailure.call(ms, options));
+
+            expect(error).toBeInstanceOf(xJetExpectError);
+            expect(error.message).toContain('Not message');
         });
 
         test('does NOT throw when shouldThrow false (pass=true, notModifier=false)', () => {
@@ -112,14 +135,12 @@ describe('Matcher handlers', () => {
 
             expect(() => handleDiffFailure.call(ms, options)).toThrow(xJetExpectError);
 
-            try {
-                handleDiffFailure.call(ms, options);
-            } catch (e: any) {
-                expect(e).toBeInstanceOf(xJetExpectError);
-                expect(e.message).toContain('Note about failure');
-                expect(e.message).toContain(EXPECTED(`- ${ INVERSE('expect') }edVal`));
-                expect(e.message).toContain(RECEIVED(`+ ${ INVERSE('receiv') }edVal`));
-            }
+            const error = thrownBy(() => handleDiffFailure.call(ms, options));
+
+            expect(error).toBeInstanceOf(xJetExpectError);
+            expect(error.message).toContain('Note about failure');
+            expect(error.message).toContain(xterm.oliveGreen(`- ${ xterm.inverse('expect') }edVal`));
+            expect(error.message).toContain(xterm.lightCoral(`+ ${ xterm.inverse('receiv') }edVal`));
         });
 
         test('does NOT throw when shouldThrow false', () => {
@@ -148,13 +169,11 @@ describe('Matcher handlers', () => {
                 xJetExpectError
             );
 
-            try {
-                handleComparisonFailure.call(ms, options, operator);
-            } catch (e: any) {
-                expect(e).toBeInstanceOf(xJetExpectError);
-                expect(e.message).toContain('Expected: ===');
-                expect(e.message).toContain('Received:');
-            }
+            const error = thrownBy(() => handleComparisonFailure.call(ms, options, operator));
+
+            expect(error).toBeInstanceOf(xJetExpectError);
+            expect(error.message).toContain('Expected: ===');
+            expect(error.message).toContain('Received:');
         });
 
         test('does NOT throw when shouldThrow false', () => {
@@ -192,13 +211,11 @@ describe('Matcher handlers', () => {
         });
 
         test('throws with correct message and error properties', () => {
-            try {
-                ensureType.call(context, true, [ 'string' ], 'Received');
-            } catch (e: any) {
-                expect(e).toBeInstanceOf(xJetTypeError);
-                expect(e.message).toContain(RECEIVED('Received'));
-                expect(e.message).toContain('string');
-            }
+            const error = thrownBy(() => ensureType.call(context, true, [ 'string' ], 'Received'));
+
+            expect(error).toBeInstanceOf(xJetTypeError);
+            expect(error.message).toContain(xterm.lightCoral('Received'));
+            expect(error.message).toContain('string');
         });
     });
 
@@ -218,13 +235,11 @@ describe('Matcher handlers', () => {
         });
 
         test('throws with correct message and error properties', () => {
-            try {
-                ensureNotNullish.call(context, null, 'Expected');
-            } catch (e: any) {
-                expect(e).toBeInstanceOf(xJetTypeError);
-                expect(e.message).toContain(EXPECTED('Expected'));
-                expect(e.message).toContain('null');
-            }
+            const error = thrownBy(() => ensureNotNullish.call(context, null, 'Expected'));
+
+            expect(error).toBeInstanceOf(xJetTypeError);
+            expect(error.message).toContain(xterm.oliveGreen('Expected'));
+            expect(error.message).toContain('null');
         });
     });
 
