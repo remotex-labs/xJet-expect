@@ -1,5 +1,5 @@
 /**
- * Import will remove at compile time
+ * Type-only imports erased during TypeScript compilation.
  */
 
 import type { BoundMatchersType } from '@interfaces/matchers.interface';
@@ -11,37 +11,17 @@ import type { BoundMatchersType } from '@interfaces/matchers.interface';
 import { Matchers } from '@providers/matchers.provider';
 import { Patterns } from '@providers/patterns.provider';
 import { MatcherService } from '@services/matcher.service';
+import { assertions, hasAssertions } from '@components/assertion.component';
 
 /**
- * Dynamically adds matcher methods to the MatcherService prototype by iterating through
- * the Matchers object and defining properties for each matcher function.
+ * Installs every matcher of {@link Matchers} on the prototype of {@link MatcherService}.
  *
  * @remarks
- * This code creates a dynamic interface for matchers by:
- * 1. Iterating through each key in Matchers object
- * 2. Retrieving the corresponding matcher function
- * 3. Defining a property on the MatcherService prototype with the same name
- * 4. The property value is a function that invokes the matcher via the MatcherService.invoke method
- *
- * This approach allows for extending the matcher functionality without modifying the
- * MatcherService class directly. Each matcher function is bound to the MatcherService
- * instance context when invoked.
- *
- * @example
- * ```ts
- * // Define a matcher in Matchers object
- * const Matchers = {
- *   isTrue: function(this: MatcherService) {
- *     return this.invoke('isTrue', (actual) => actual === true);
- *   }
- * };
- *
- * // The above code will automatically make this available:
- * xExpect(value).isTrue();
- * ```
- *
- * @see Matchers - The object containing all matcher functions
- * @see MatcherService - The service that processes and executes matchers
+ * Each installed method forwards its name, the matcher, and its arguments to `MatcherService.invoke`,
+ * which applies the `.not`, `.resolves`, and `.rejects` modifiers before the matcher runs.
+ * The method takes the name of its matcher, so a stack trace and the assertion chain both show `toEqual`
+ * rather than an anonymous wrapper.
+ * Adding a matcher to {@link Matchers} is enough to make it available on every `expect` result.
  *
  * @since 1.0.0
  */
@@ -60,32 +40,17 @@ for (const key of Object.keys(Matchers) as Array<keyof typeof Matchers>) {
 }
 
 /**
- * Creates a new matcher service instance for the provided actual value to perform assertions against.
+ * Creates the matcher chain for a received value.
  *
- * @param received - The value to perform assertions on
- * @param rest - Additional arguments (not supported, included only for error handling)
- * @returns An augmented MatcherService instance with bound matcher methods
+ * @param received - The value to assert on
+ * @param rest - Extra arguments, which always throw
+ * @returns A {@link MatcherService} that carries every matcher of {@link Matchers}
  *
- * @throws Error - When more than one argument is provided to the function
+ * @throws Error - When more than one argument is passed
  *
  * @remarks
- * This function serves as the core implementation of the xExpect function. It creates a new
- * MatcherService instance with the provided value and augments it with all available matcher
- * methods defined in the BoundMatchersType. The resulting object provides a fluent API for
- * writing test assertions.
- *
- * @example
- * ```ts
- * // Basic usage with a single argument
- * const result = coreExpect(42);
- * result.toBe(42); // Passes
- *
- * // Will throw an error due to extra arguments
- * coreExpect(42, 'extra'); // Error: Expect takes at most one argument
- * ```
- *
- * @see MatcherService - The service that processes and executes matchers
- * @see BoundMatchersType - The type that defines all available matcher methods
+ * A second argument is almost always a misplaced expected value, such as `expect(a, b).toBe()`,
+ * so it fails loudly instead of being ignored.
  *
  * @since 1.0.0
  */
@@ -99,31 +64,58 @@ const coreExpect = (received: unknown, ...rest: Array<never>): MatcherService & 
 };
 
 /**
- * Main assertion function that creates a new matcher service for the provided value and
- * extends it with additional pattern matching utilities.
+ * The assertion count declarations that `expect` exposes as static methods.
  *
  * @remarks
- * This is the primary entry point for the assertion library. It combines the core expect
- * functionality with pattern matchers that allow for powerful asymmetric matching.
- * The `Object.assign` merges the core assertion function with pattern matchers, making
- * them available as properties on the xExpect function itself.
+ * A test calls `expect.assertions(n)` or `expect.hasAssertions()`,
+ * and the runner checks the declaration after the test through `verifyAssertions`.
+ *
+ * @since 3.0.0
+ */
+
+const AssertionCount = { assertions, hasAssertions } as const;
+
+/**
+ * The `expect` function, with the asymmetric matchers and the assertion count declarations attached.
+ *
+ * @remarks
+ * Call it with the received value and chain a matcher, optionally after `.not`, `.resolves`, or `.rejects`.
+ * The static members build asymmetric matchers, such as `expect.any(Number)`,
+ * and declare assertion counts, such as `expect.assertions(2)`.
+ * The xJet runner installs this function as the global `expect`.
  *
  * @example
  * ```ts
- * // Basic value assertion
- * xExpect(value).toBe(expected);
- *
- * // Using pattern matchers
- * xExpect(value).toEqual(xExpect.any(Number));
- *
- * // Direct use of patterns
- * const matcher = xExpect.any(String);
+ * expect(2 + 2).toBe(4);
+ * expect({ id: 1, name: 'a' }).toEqual(expect.objectContaining({ id: 1 }));
+ * expect([ 1, 2 ]).not.toContain(3);
+ * await expect(Promise.resolve('ok')).resolves.toBe('ok');
  * ```
  *
- * @see coreExpect - The base assertion function
- * @see Patterns - Collection of asymmetric matcher patterns
+ * @see Patterns
+ * @see Matchers
+ * @see MatcherService
  *
- * @since 2.0.0
+ * @since 3.0.0
  */
 
-export const xExpect: typeof coreExpect & typeof Patterns = Object.assign(coreExpect, Patterns);
+export const expect: typeof coreExpect & typeof Patterns & typeof AssertionCount =
+    Object.assign(coreExpect, Patterns, AssertionCount);
+
+/**
+ * The name that {@link expect} had from version 2.0.0 to 2.1.x.
+ *
+ * @deprecated Use {@link expect}. This alias will be removed in 4.0.0.
+ *
+ * @remarks
+ * It is the same function, so code that imports `xExpect` keeps working while it moves to `expect`.
+ *
+ * @example
+ * ```ts
+ * xExpect === expect; // true
+ * ```
+ *
+ * @since 3.0.0
+ */
+
+export const xExpect: typeof expect = expect;
