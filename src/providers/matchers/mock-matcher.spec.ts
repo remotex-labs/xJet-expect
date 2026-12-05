@@ -2,11 +2,39 @@
  * Imports
  */
 
+import { xterm } from '@remotex-labs/xansi';
+import { xJetTypeError } from '@errors/type.error';
 import { xJetExpectError } from '@errors/expect.error';
-import { EXPECTED, RECEIVED } from '@components/color.component';
-import { toHaveNthReturnedWith, toHaveReturned, toHaveReturnedTimes } from '@matchers/mock.matcher';
 import { toHaveBeenCalled, toHaveBeenCalledTimes, toHaveBeenCalledWith } from '@matchers/mock.matcher';
 import { toHaveBeenLastCalledWith, toHaveBeenNthCalledWith, toHaveLastReturnedWith } from '@matchers/mock.matcher';
+import { toHaveNthReturnedWith, toHaveReturned, toHaveReturnedTimes, toHaveReturnedWith } from '@matchers/mock.matcher';
+
+/**
+ * Helpers
+ */
+
+/**
+ * Runs a callback and returns the value that it threw.
+ *
+ * @param callback - The code that must throw
+ * @returns The thrown value
+ *
+ * @remarks
+ * Fails the test when the callback returns normally,
+ * so the assertions on the thrown value can never pass by accident.
+ *
+ * @since 3.0.0
+ */
+
+function thrownBy(callback: () => unknown): any {
+    try {
+        callback();
+    } catch (error) {
+        return error;
+    }
+
+    throw new Error('Expected the callback to throw');
+}
 
 /**
  * Tests
@@ -29,7 +57,7 @@ describe('toHaveBeenCalled', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenCalled',
+            matcherName: 'toHaveBeenCalled',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -52,7 +80,7 @@ describe('toHaveBeenCalled', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenCalled',
+            matcherName: 'toHaveBeenCalled',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -75,7 +103,7 @@ describe('toHaveBeenCalled', () => {
         const matcherService = {
             received: mockState,
             notModifier: true,
-            macherName: 'toHaveBeenCalled',
+            matcherName: 'toHaveBeenCalled',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -98,7 +126,7 @@ describe('toHaveBeenCalled', () => {
         const matcherService = {
             received: mockState,
             notModifier: true,
-            macherName: 'toHaveBeenCalled',
+            matcherName: 'toHaveBeenCalled',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -114,7 +142,7 @@ describe('toHaveBeenCalled', () => {
         const matcherService = {
             received: notAMock,
             notModifier: false,
-            macherName: 'toHaveBeenCalled',
+            matcherName: 'toHaveBeenCalled',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -125,7 +153,7 @@ describe('toHaveBeenCalled', () => {
         const matcherService = {
             received: undefined,
             notModifier: false,
-            macherName: 'toHaveBeenCalled',
+            matcherName: 'toHaveBeenCalled',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -136,7 +164,7 @@ describe('toHaveBeenCalled', () => {
         const matcherService = {
             received: null,
             notModifier: false,
-            macherName: 'toHaveBeenCalled',
+            matcherName: 'toHaveBeenCalled',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -160,21 +188,15 @@ describe('toHaveBeenCalled', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenCalled',
+            matcherName: 'toHaveBeenCalled',
             assertionChain: [ 'test' ]
         } as any;
 
-        try {
-            toHaveBeenCalled.call(matcherService);
-            fail('Expected to throw an error');
-        } catch (error) {
-            if (error instanceof xJetExpectError) {
-                expect(error.message).toContain(`Expected calls: >= ${ EXPECTED('1') }`);
-                expect(error.message).toContain(`Received calls:    ${ RECEIVED('0') }`);
-            } else {
-                throw error;
-            }
-        }
+        const error = thrownBy(() => toHaveBeenCalled.call(matcherService));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.message).toContain(`Expected calls: >= ${ xterm.oliveGreen('1') }`);
+        expect(error.message).toContain(`Received calls:    ${ xterm.lightCoral('0') }`);
     });
 
     test('includes correct information in failure message - negative case', () => {
@@ -194,21 +216,15 @@ describe('toHaveBeenCalled', () => {
         const matcherService = {
             received: mockState,
             notModifier: true,
-            macherName: 'toHaveBeenCalled',
+            matcherName: 'toHaveBeenCalled',
             assertionChain: [ 'test' ]
         } as any;
 
-        try {
-            toHaveBeenCalled.call(matcherService);
-            fail('Expected to throw an error');
-        } catch (error) {
-            if (error instanceof xJetExpectError) {
-                expect(error.message).toContain(`Expected calls: ${ EXPECTED('0') }`);
-                expect(error.message).toContain(`Received calls: ${ RECEIVED('2') }`);
-            } else {
-                throw error;
-            }
-        }
+        const error = thrownBy(() => toHaveBeenCalled.call(matcherService));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.message).toContain(`Expected calls: ${ xterm.oliveGreen('0') }`);
+        expect(error.message).toContain(`Received calls: ${ xterm.lightCoral('2') }`);
     });
 
     test('error includes correct matcherResult details', () => {
@@ -227,23 +243,17 @@ describe('toHaveBeenCalled', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenCalled',
+            matcherName: 'toHaveBeenCalled',
             assertionChain: [ 'test' ]
         } as any;
 
-        try {
-            toHaveBeenCalled.call(matcherService);
-            fail('Expected to throw an error');
-        } catch (error) {
-            if (error instanceof xJetExpectError) {
-                expect(error.matcherResult).toBeDefined();
-                expect(error.matcherResult?.pass).toBe(false);
-                expect(error.matcherResult?.name).toBe('toHaveBeenCalled');
-                expect(error.matcherResult?.received).toBe(mockState);
-            } else {
-                throw error;
-            }
-        }
+        const error = thrownBy(() => toHaveBeenCalled.call(matcherService));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.matcherResult).toBeDefined();
+        expect(error.matcherResult?.pass).toBe(false);
+        expect(error.matcherResult?.name).toBe('toHaveBeenCalled');
+        expect(error.matcherResult?.received).toBe(mockState);
     });
 });
 
@@ -264,7 +274,7 @@ describe('toHaveBeenCalledTimes', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenCalledTimes',
+            matcherName: 'toHaveBeenCalledTimes',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -287,7 +297,7 @@ describe('toHaveBeenCalledTimes', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenCalledTimes',
+            matcherName: 'toHaveBeenCalledTimes',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -310,7 +320,7 @@ describe('toHaveBeenCalledTimes', () => {
         const matcherService = {
             received: mockState,
             notModifier: true,
-            macherName: 'toHaveBeenCalledTimes',
+            matcherName: 'toHaveBeenCalledTimes',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -333,7 +343,7 @@ describe('toHaveBeenCalledTimes', () => {
         const matcherService = {
             received: mockState,
             notModifier: true,
-            macherName: 'toHaveBeenCalledTimes',
+            matcherName: 'toHaveBeenCalledTimes',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -356,7 +366,7 @@ describe('toHaveBeenCalledTimes', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenCalledTimes',
+            matcherName: 'toHaveBeenCalledTimes',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -379,7 +389,7 @@ describe('toHaveBeenCalledTimes', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenCalledTimes',
+            matcherName: 'toHaveBeenCalledTimes',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -402,7 +412,7 @@ describe('toHaveBeenCalledTimes', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenCalledTimes',
+            matcherName: 'toHaveBeenCalledTimes',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -425,7 +435,7 @@ describe('toHaveBeenCalledTimes', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenCalledTimes',
+            matcherName: 'toHaveBeenCalledTimes',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -441,7 +451,7 @@ describe('toHaveBeenCalledTimes', () => {
         const matcherService = {
             received: notAMock,
             notModifier: false,
-            macherName: 'toHaveBeenCalledTimes',
+            matcherName: 'toHaveBeenCalledTimes',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -452,7 +462,7 @@ describe('toHaveBeenCalledTimes', () => {
         const matcherService = {
             received: undefined,
             notModifier: false,
-            macherName: 'toHaveBeenCalledTimes',
+            matcherName: 'toHaveBeenCalledTimes',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -463,7 +473,7 @@ describe('toHaveBeenCalledTimes', () => {
         const matcherService = {
             received: null,
             notModifier: false,
-            macherName: 'toHaveBeenCalledTimes',
+            matcherName: 'toHaveBeenCalledTimes',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -486,21 +496,15 @@ describe('toHaveBeenCalledTimes', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenCalledTimes',
+            matcherName: 'toHaveBeenCalledTimes',
             assertionChain: [ 'test' ]
         } as any;
 
-        try {
-            toHaveBeenCalledTimes.call(matcherService, 2);
-            fail('Expected to throw an error');
-        } catch (error) {
-            if (error instanceof xJetExpectError) {
-                expect(error.message).toContain(`Expected calls: ${ EXPECTED('2') }`);
-                expect(error.message).toContain(`Received calls: ${ RECEIVED('1') }`);
-            } else {
-                throw error;
-            }
-        }
+        const error = thrownBy(() => toHaveBeenCalledTimes.call(matcherService, 2));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.message).toContain(`Expected calls: ${ xterm.oliveGreen('2') }`);
+        expect(error.message).toContain(`Received calls: ${ xterm.lightCoral('1') }`);
     });
 
     test('includes correct information in failure message - negative case', () => {
@@ -519,20 +523,14 @@ describe('toHaveBeenCalledTimes', () => {
         const matcherService = {
             received: mockState,
             notModifier: true,
-            macherName: 'toHaveBeenCalledTimes',
+            matcherName: 'toHaveBeenCalledTimes',
             assertionChain: [ 'test' ]
         } as any;
 
-        try {
-            toHaveBeenCalledTimes.call(matcherService, 2);
-            fail('Expected to throw an error');
-        } catch (error) {
-            if (error instanceof xJetExpectError) {
-                expect(error.message).toContain(`Expected calls: != ${ EXPECTED('2') }`);
-            } else {
-                throw error;
-            }
-        }
+        const error = thrownBy(() => toHaveBeenCalledTimes.call(matcherService, 2));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.message).toContain(`Expected calls: != ${ xterm.oliveGreen('2') }`);
     });
 
     test('error includes correct matcherResult details', () => {
@@ -551,24 +549,18 @@ describe('toHaveBeenCalledTimes', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenCalledTimes',
+            matcherName: 'toHaveBeenCalledTimes',
             assertionChain: [ 'test' ]
         } as any;
 
-        try {
-            toHaveBeenCalledTimes.call(matcherService, 2);
-            fail('Expected to throw an error');
-        } catch (error) {
-            if (error instanceof xJetExpectError) {
-                expect(error.matcherResult).toBeDefined();
-                expect(error.matcherResult?.pass).toBe(false);
-                expect(error.matcherResult?.name).toBe('toHaveBeenCalledTimes');
-                expect(error.matcherResult?.received).toBe(mockState);
-                expect(error.matcherResult?.expected).toBe(2);
-            } else {
-                throw error;
-            }
-        }
+        const error = thrownBy(() => toHaveBeenCalledTimes.call(matcherService, 2));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.matcherResult).toBeDefined();
+        expect(error.matcherResult?.pass).toBe(false);
+        expect(error.matcherResult?.name).toBe('toHaveBeenCalledTimes');
+        expect(error.matcherResult?.received).toBe(mockState);
+        expect(error.matcherResult?.expected).toBe(2);
     });
 });
 
@@ -589,7 +581,7 @@ describe('toHaveBeenCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenCalledWith',
+            matcherName: 'toHaveBeenCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -612,7 +604,7 @@ describe('toHaveBeenCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenCalledWith',
+            matcherName: 'toHaveBeenCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -635,7 +627,7 @@ describe('toHaveBeenCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: true,
-            macherName: 'toHaveBeenCalledWith',
+            matcherName: 'toHaveBeenCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -658,7 +650,7 @@ describe('toHaveBeenCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: true,
-            macherName: 'toHaveBeenCalledWith',
+            matcherName: 'toHaveBeenCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -681,7 +673,7 @@ describe('toHaveBeenCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenCalledWith',
+            matcherName: 'toHaveBeenCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -707,7 +699,7 @@ describe('toHaveBeenCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenCalledWith',
+            matcherName: 'toHaveBeenCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -730,7 +722,7 @@ describe('toHaveBeenCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenCalledWith',
+            matcherName: 'toHaveBeenCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -753,7 +745,7 @@ describe('toHaveBeenCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenCalledWith',
+            matcherName: 'toHaveBeenCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -769,7 +761,7 @@ describe('toHaveBeenCalledWith', () => {
         const matcherService = {
             received: notAMock,
             notModifier: false,
-            macherName: 'toHaveBeenCalledWith',
+            matcherName: 'toHaveBeenCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -780,7 +772,7 @@ describe('toHaveBeenCalledWith', () => {
         const matcherService = {
             received: undefined,
             notModifier: false,
-            macherName: 'toHaveBeenCalledWith',
+            matcherName: 'toHaveBeenCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -791,7 +783,7 @@ describe('toHaveBeenCalledWith', () => {
         const matcherService = {
             received: null,
             notModifier: false,
-            macherName: 'toHaveBeenCalledWith',
+            matcherName: 'toHaveBeenCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -814,7 +806,7 @@ describe('toHaveBeenCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenCalledWith',
+            matcherName: 'toHaveBeenCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -837,22 +829,16 @@ describe('toHaveBeenCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenCalledWith',
+            matcherName: 'toHaveBeenCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
-        try {
-            toHaveBeenCalledWith.call(matcherService, 'expected1', 'expected2');
-            fail('Expected to throw an error');
-        } catch (error) {
-            if (error instanceof xJetExpectError) {
-                expect(error.message).toContain('Expected:');
-                expect(error.message).toContain('Received:');
-                expect(error.message).toContain(`Calls: ${ RECEIVED('2') }`);
-            } else {
-                throw error;
-            }
-        }
+        const error = thrownBy(() => toHaveBeenCalledWith.call(matcherService, 'expected1', 'expected2'));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.message).toContain('Expected:');
+        expect(error.message).toContain('Received:');
+        expect(error.message).toContain(`Calls: ${ xterm.lightCoral('2') }`);
     });
 
     test('includes correct information in failure message - negative case', () => {
@@ -871,22 +857,16 @@ describe('toHaveBeenCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: true,
-            macherName: 'toHaveBeenCalledWith',
+            matcherName: 'toHaveBeenCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
-        try {
-            toHaveBeenCalledWith.call(matcherService, 'expected1', 'expected2');
-            fail('Expected to throw an error');
-        } catch (error) {
-            if (error instanceof xJetExpectError) {
-                expect(error.message).toContain('Expected: not');
-                expect(error.message).toContain('Received:');
-                expect(error.message).toContain(`Calls: ${ RECEIVED('1') }`);
-            } else {
-                throw error;
-            }
-        }
+        const error = thrownBy(() => toHaveBeenCalledWith.call(matcherService, 'expected1', 'expected2'));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.message).toContain('Expected: not');
+        expect(error.message).toContain('Received:');
+        expect(error.message).toContain(`Calls: ${ xterm.lightCoral('1') }`);
     });
 
     test('error includes correct matcherResult details', () => {
@@ -905,23 +885,17 @@ describe('toHaveBeenCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenCalledWith',
+            matcherName: 'toHaveBeenCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
-        try {
-            toHaveBeenCalledWith.call(matcherService, 'expected1', 'expected2');
-            fail('Expected to throw an error');
-        } catch (error) {
-            if (error instanceof xJetExpectError) {
-                expect(error.matcherResult).toBeDefined();
-                expect(error.matcherResult?.pass).toBe(false);
-                expect(error.matcherResult?.name).toBe('toHaveBeenCalledWith');
-                expect(error.matcherResult?.received).toBe(mockState);
-            } else {
-                throw error;
-            }
-        }
+        const error = thrownBy(() => toHaveBeenCalledWith.call(matcherService, 'expected1', 'expected2'));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.matcherResult).toBeDefined();
+        expect(error.matcherResult?.pass).toBe(false);
+        expect(error.matcherResult?.name).toBe('toHaveBeenCalledWith');
+        expect(error.matcherResult?.received).toBe(mockState);
     });
 });
 
@@ -942,7 +916,7 @@ describe('toHaveBeenLastCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenLastCalledWith',
+            matcherName: 'toHaveBeenLastCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -965,7 +939,7 @@ describe('toHaveBeenLastCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenLastCalledWith',
+            matcherName: 'toHaveBeenLastCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -988,7 +962,7 @@ describe('toHaveBeenLastCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: true,
-            macherName: 'toHaveBeenLastCalledWith',
+            matcherName: 'toHaveBeenLastCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1011,7 +985,7 @@ describe('toHaveBeenLastCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: true,
-            macherName: 'toHaveBeenLastCalledWith',
+            matcherName: 'toHaveBeenLastCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1034,7 +1008,7 @@ describe('toHaveBeenLastCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenLastCalledWith',
+            matcherName: 'toHaveBeenLastCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1060,7 +1034,7 @@ describe('toHaveBeenLastCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenLastCalledWith',
+            matcherName: 'toHaveBeenLastCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1083,7 +1057,7 @@ describe('toHaveBeenLastCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenLastCalledWith',
+            matcherName: 'toHaveBeenLastCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1106,7 +1080,7 @@ describe('toHaveBeenLastCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenLastCalledWith',
+            matcherName: 'toHaveBeenLastCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1122,7 +1096,7 @@ describe('toHaveBeenLastCalledWith', () => {
         const matcherService = {
             received: notAMock,
             notModifier: false,
-            macherName: 'toHaveBeenLastCalledWith',
+            matcherName: 'toHaveBeenLastCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1133,7 +1107,7 @@ describe('toHaveBeenLastCalledWith', () => {
         const matcherService = {
             received: undefined,
             notModifier: false,
-            macherName: 'toHaveBeenLastCalledWith',
+            matcherName: 'toHaveBeenLastCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1144,7 +1118,7 @@ describe('toHaveBeenLastCalledWith', () => {
         const matcherService = {
             received: null,
             notModifier: false,
-            macherName: 'toHaveBeenLastCalledWith',
+            matcherName: 'toHaveBeenLastCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1167,22 +1141,16 @@ describe('toHaveBeenLastCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenLastCalledWith',
+            matcherName: 'toHaveBeenLastCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
-        try {
-            toHaveBeenLastCalledWith.call(matcherService, 'expected1', 'expected2');
-            fail('Expected to throw an error');
-        } catch (error) {
-            if (error instanceof xJetExpectError) {
-                expect(error.message).toContain('Expected:');
-                expect(error.message).toContain('Received:');
-                expect(error.message).toContain(`Calls: ${ RECEIVED('2') }`);
-            } else {
-                throw error;
-            }
-        }
+        const error = thrownBy(() => toHaveBeenLastCalledWith.call(matcherService, 'expected1', 'expected2'));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.message).toContain('Expected:');
+        expect(error.message).toContain('Received:');
+        expect(error.message).toContain(`Calls: ${ xterm.lightCoral('2') }`);
     });
 
     test('includes correct information in failure message - negative case', () => {
@@ -1201,22 +1169,16 @@ describe('toHaveBeenLastCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: true,
-            macherName: 'toHaveBeenLastCalledWith',
+            matcherName: 'toHaveBeenLastCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
-        try {
-            toHaveBeenLastCalledWith.call(matcherService, 'expected1', 'expected2');
-            fail('Expected to throw an error');
-        } catch (error) {
-            if (error instanceof xJetExpectError) {
-                expect(error.message).toContain('Expected: not');
-                expect(error.message).toContain('Received:');
-                expect(error.message).toContain(`Calls: ${ RECEIVED('2') }`);
-            } else {
-                throw error;
-            }
-        }
+        const error = thrownBy(() => toHaveBeenLastCalledWith.call(matcherService, 'expected1', 'expected2'));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.message).toContain('Expected: not');
+        expect(error.message).toContain('Received:');
+        expect(error.message).toContain(`Calls: ${ xterm.lightCoral('2') }`);
     });
 
     test('error includes correct matcherResult details', () => {
@@ -1235,26 +1197,20 @@ describe('toHaveBeenLastCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenLastCalledWith',
+            matcherName: 'toHaveBeenLastCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
         const expectedArgs = [ 'expected1', 'expected2' ];
 
-        try {
-            toHaveBeenLastCalledWith.call(matcherService, ...expectedArgs);
-            fail('Expected to throw an error');
-        } catch (error) {
-            if (error instanceof xJetExpectError) {
-                expect(error.matcherResult).toBeDefined();
-                expect(error.matcherResult?.pass).toBe(false);
-                expect(error.matcherResult?.name).toBe('toHaveBeenLastCalledWith');
-                expect(error.matcherResult?.received).toBe(mockState);
-                expect(error.matcherResult?.expected).toEqual([ 'expected1', 'expected2' ]);
-            } else {
-                throw error;
-            }
-        }
+        const error = thrownBy(() => toHaveBeenLastCalledWith.call(matcherService, ...expectedArgs));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.matcherResult).toBeDefined();
+        expect(error.matcherResult?.pass).toBe(false);
+        expect(error.matcherResult?.name).toBe('toHaveBeenLastCalledWith');
+        expect(error.matcherResult?.received).toBe(mockState);
+        expect(error.matcherResult?.expected).toEqual([ 'expected1', 'expected2' ]);
     });
 });
 
@@ -1275,7 +1231,7 @@ describe('toHaveBeenNthCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenNthCalledWith',
+            matcherName: 'toHaveBeenNthCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1298,7 +1254,7 @@ describe('toHaveBeenNthCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenNthCalledWith',
+            matcherName: 'toHaveBeenNthCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1321,7 +1277,7 @@ describe('toHaveBeenNthCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: true,
-            macherName: 'toHaveBeenNthCalledWith',
+            matcherName: 'toHaveBeenNthCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1344,7 +1300,7 @@ describe('toHaveBeenNthCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: true,
-            macherName: 'toHaveBeenNthCalledWith',
+            matcherName: 'toHaveBeenNthCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1367,7 +1323,7 @@ describe('toHaveBeenNthCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenNthCalledWith',
+            matcherName: 'toHaveBeenNthCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1393,7 +1349,7 @@ describe('toHaveBeenNthCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenNthCalledWith',
+            matcherName: 'toHaveBeenNthCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1416,7 +1372,7 @@ describe('toHaveBeenNthCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenNthCalledWith',
+            matcherName: 'toHaveBeenNthCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1439,7 +1395,7 @@ describe('toHaveBeenNthCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenNthCalledWith',
+            matcherName: 'toHaveBeenNthCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1462,7 +1418,7 @@ describe('toHaveBeenNthCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenNthCalledWith',
+            matcherName: 'toHaveBeenNthCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1485,7 +1441,7 @@ describe('toHaveBeenNthCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenNthCalledWith',
+            matcherName: 'toHaveBeenNthCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1508,7 +1464,7 @@ describe('toHaveBeenNthCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenNthCalledWith',
+            matcherName: 'toHaveBeenNthCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1531,7 +1487,7 @@ describe('toHaveBeenNthCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenNthCalledWith',
+            matcherName: 'toHaveBeenNthCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1547,7 +1503,7 @@ describe('toHaveBeenNthCalledWith', () => {
         const matcherService = {
             received: notAMock,
             notModifier: false,
-            macherName: 'toHaveBeenNthCalledWith',
+            matcherName: 'toHaveBeenNthCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1558,7 +1514,7 @@ describe('toHaveBeenNthCalledWith', () => {
         const matcherService = {
             received: undefined,
             notModifier: false,
-            macherName: 'toHaveBeenNthCalledWith',
+            matcherName: 'toHaveBeenNthCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1569,7 +1525,7 @@ describe('toHaveBeenNthCalledWith', () => {
         const matcherService = {
             received: null,
             notModifier: false,
-            macherName: 'toHaveBeenNthCalledWith',
+            matcherName: 'toHaveBeenNthCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1592,23 +1548,17 @@ describe('toHaveBeenNthCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenNthCalledWith',
+            matcherName: 'toHaveBeenNthCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
-        try {
-            toHaveBeenNthCalledWith.call(matcherService, 2, 'expected1', 'expected2');
-            fail('Expected to throw an error');
-        } catch (error) {
-            if (error instanceof xJetExpectError) {
-                expect(error.message).toContain('nthCall: 2');
-                expect(error.message).toContain('Expected:');
-                expect(error.message).toContain('Received:');
-                expect(error.message).toContain(`Calls: ${ RECEIVED('3') }`);
-            } else {
-                throw error;
-            }
-        }
+        const error = thrownBy(() => toHaveBeenNthCalledWith.call(matcherService, 2, 'expected1', 'expected2'));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.message).toContain('nthCall: 2');
+        expect(error.message).toContain('Expected:');
+        expect(error.message).toContain('Received:');
+        expect(error.message).toContain(`Calls: ${ xterm.lightCoral('3') }`);
     });
 
     test('includes correct information in failure message - negative case', () => {
@@ -1627,23 +1577,17 @@ describe('toHaveBeenNthCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: true,
-            macherName: 'toHaveBeenNthCalledWith',
+            matcherName: 'toHaveBeenNthCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
-        try {
-            toHaveBeenNthCalledWith.call(matcherService, 2, 'expected1', 'expected2');
-            fail('Expected to throw an error');
-        } catch (error) {
-            if (error instanceof xJetExpectError) {
-                expect(error.message).toContain('nthCall: 2');
-                expect(error.message).toContain('Expected: not');
-                expect(error.message).toContain('Received:');
-                expect(error.message).toContain(`Calls: ${ RECEIVED('3') }`);
-            } else {
-                throw error;
-            }
-        }
+        const error = thrownBy(() => toHaveBeenNthCalledWith.call(matcherService, 2, 'expected1', 'expected2'));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.message).toContain('nthCall: 2');
+        expect(error.message).toContain('Expected: not');
+        expect(error.message).toContain('Received:');
+        expect(error.message).toContain(`Calls: ${ xterm.lightCoral('3') }`);
     });
 
     test('error includes correct matcherResult details', () => {
@@ -1662,23 +1606,17 @@ describe('toHaveBeenNthCalledWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveBeenNthCalledWith',
+            matcherName: 'toHaveBeenNthCalledWith',
             assertionChain: [ 'test' ]
         } as any;
 
-        try {
-            toHaveBeenNthCalledWith.call(matcherService, 2, 'expected1', 'expected2');
-            fail('Expected to throw an error');
-        } catch (error) {
-            if (error instanceof xJetExpectError) {
-                expect(error.matcherResult).toBeDefined();
-                expect(error.matcherResult?.pass).toBe(false);
-                expect(error.matcherResult?.name).toBe('toHaveBeenNthCalledWith');
-                expect(error.matcherResult?.received).toBe(mockState);
-            } else {
-                throw error;
-            }
-        }
+        const error = thrownBy(() => toHaveBeenNthCalledWith.call(matcherService, 2, 'expected1', 'expected2'));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.matcherResult).toBeDefined();
+        expect(error.matcherResult?.pass).toBe(false);
+        expect(error.matcherResult?.name).toBe('toHaveBeenNthCalledWith');
+        expect(error.matcherResult?.received).toBe(mockState);
     });
 });
 
@@ -1702,7 +1640,7 @@ describe('toHaveReturned', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveReturned',
+            matcherName: 'toHaveReturned',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1728,7 +1666,7 @@ describe('toHaveReturned', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveReturned',
+            matcherName: 'toHaveReturned',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1754,7 +1692,7 @@ describe('toHaveReturned', () => {
         const matcherService = {
             received: mockState,
             notModifier: true,
-            macherName: 'toHaveReturned',
+            matcherName: 'toHaveReturned',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1780,7 +1718,7 @@ describe('toHaveReturned', () => {
         const matcherService = {
             received: mockState,
             notModifier: true,
-            macherName: 'toHaveReturned',
+            matcherName: 'toHaveReturned',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1807,7 +1745,7 @@ describe('toHaveReturned', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveReturned',
+            matcherName: 'toHaveReturned',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1830,7 +1768,7 @@ describe('toHaveReturned', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveReturned',
+            matcherName: 'toHaveReturned',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1853,7 +1791,7 @@ describe('toHaveReturned', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveReturned',
+            matcherName: 'toHaveReturned',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1876,7 +1814,7 @@ describe('toHaveReturned', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveReturned',
+            matcherName: 'toHaveReturned',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1892,7 +1830,7 @@ describe('toHaveReturned', () => {
         const matcherService = {
             received: notAMock,
             notModifier: false,
-            macherName: 'toHaveReturned',
+            matcherName: 'toHaveReturned',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1903,7 +1841,7 @@ describe('toHaveReturned', () => {
         const matcherService = {
             received: undefined,
             notModifier: false,
-            macherName: 'toHaveReturned',
+            matcherName: 'toHaveReturned',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1914,7 +1852,7 @@ describe('toHaveReturned', () => {
         const matcherService = {
             received: null,
             notModifier: false,
-            macherName: 'toHaveReturned',
+            matcherName: 'toHaveReturned',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -1940,22 +1878,16 @@ describe('toHaveReturned', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveReturned',
+            matcherName: 'toHaveReturned',
             assertionChain: [ 'test' ]
         } as any;
 
-        try {
-            toHaveReturned.call(matcherService);
-            fail('Expected to throw an error');
-        } catch (error) {
-            if (error instanceof xJetExpectError) {
-                expect(error.message).toContain(`Expected returns: >= ${ EXPECTED('1') }`);
-                expect(error.message).toContain(`Received returns:    ${ RECEIVED('0') }`);
-                expect(error.message).toContain(`Calls:               ${ RECEIVED('2') }`);
-            } else {
-                throw error;
-            }
-        }
+        const error = thrownBy(() => toHaveReturned.call(matcherService));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.message).toContain(`Expected returns: >= ${ xterm.oliveGreen('1') }`);
+        expect(error.message).toContain(`Received returns:    ${ xterm.lightCoral('0') }`);
+        expect(error.message).toContain(`Calls:               ${ xterm.lightCoral('2') }`);
     });
 
     test('includes correct information in failure message - negative case', () => {
@@ -1977,22 +1909,16 @@ describe('toHaveReturned', () => {
         const matcherService = {
             received: mockState,
             notModifier: true,
-            macherName: 'toHaveReturned',
+            matcherName: 'toHaveReturned',
             assertionChain: [ 'test' ]
         } as any;
 
-        try {
-            toHaveReturned.call(matcherService);
-            fail('Expected to throw an error');
-        } catch (error) {
-            if (error instanceof xJetExpectError) {
-                expect(error.message).toContain(`Expected returns: ${ EXPECTED('0') }`);
-                expect(error.message).toContain(`Received returns: ${ RECEIVED('2') }`);
-                expect(error.message).toContain(`Calls: ${ RECEIVED('2') }`);
-            } else {
-                throw error;
-            }
-        }
+        const error = thrownBy(() => toHaveReturned.call(matcherService));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.message).toContain(`Expected returns: ${ xterm.oliveGreen('0') }`);
+        expect(error.message).toContain(`Received returns: ${ xterm.lightCoral('2') }`);
+        expect(error.message).toContain(`Calls: ${ xterm.lightCoral('2') }`);
     });
 
     test('error includes correct matcherResult details', () => {
@@ -2014,23 +1940,17 @@ describe('toHaveReturned', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveReturned',
+            matcherName: 'toHaveReturned',
             assertionChain: [ 'test' ]
         } as any;
 
-        try {
-            toHaveReturned.call(matcherService);
-            fail('Expected to throw an error');
-        } catch (error) {
-            if (error instanceof xJetExpectError) {
-                expect(error.matcherResult).toBeDefined();
-                expect(error.matcherResult?.pass).toBe(false);
-                expect(error.matcherResult?.name).toBe('toHaveReturned');
-                expect(error.matcherResult?.received).toBe(mockState);
-            } else {
-                throw error;
-            }
-        }
+        const error = thrownBy(() => toHaveReturned.call(matcherService));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.matcherResult).toBeDefined();
+        expect(error.matcherResult?.pass).toBe(false);
+        expect(error.matcherResult?.name).toBe('toHaveReturned');
+        expect(error.matcherResult?.received).toBe(mockState);
     });
 });
 
@@ -2055,7 +1975,7 @@ describe('toHaveReturnedTimes', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveReturnedTimes',
+            matcherName: 'toHaveReturnedTimes',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2082,7 +2002,7 @@ describe('toHaveReturnedTimes', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveReturnedTimes',
+            matcherName: 'toHaveReturnedTimes',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2109,7 +2029,7 @@ describe('toHaveReturnedTimes', () => {
         const matcherService = {
             received: mockState,
             notModifier: true,
-            macherName: 'toHaveReturnedTimes',
+            matcherName: 'toHaveReturnedTimes',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2136,7 +2056,7 @@ describe('toHaveReturnedTimes', () => {
         const matcherService = {
             received: mockState,
             notModifier: true,
-            macherName: 'toHaveReturnedTimes',
+            matcherName: 'toHaveReturnedTimes',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2162,7 +2082,7 @@ describe('toHaveReturnedTimes', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveReturnedTimes',
+            matcherName: 'toHaveReturnedTimes',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2188,7 +2108,7 @@ describe('toHaveReturnedTimes', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveReturnedTimes',
+            matcherName: 'toHaveReturnedTimes',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2214,7 +2134,7 @@ describe('toHaveReturnedTimes', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveReturnedTimes',
+            matcherName: 'toHaveReturnedTimes',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2237,7 +2157,7 @@ describe('toHaveReturnedTimes', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveReturnedTimes',
+            matcherName: 'toHaveReturnedTimes',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2263,7 +2183,7 @@ describe('toHaveReturnedTimes', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveReturnedTimes',
+            matcherName: 'toHaveReturnedTimes',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2289,7 +2209,7 @@ describe('toHaveReturnedTimes', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveReturnedTimes',
+            matcherName: 'toHaveReturnedTimes',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2305,7 +2225,7 @@ describe('toHaveReturnedTimes', () => {
         const matcherService = {
             received: notAMock,
             notModifier: false,
-            macherName: 'toHaveReturnedTimes',
+            matcherName: 'toHaveReturnedTimes',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2316,7 +2236,7 @@ describe('toHaveReturnedTimes', () => {
         const matcherService = {
             received: undefined,
             notModifier: false,
-            macherName: 'toHaveReturnedTimes',
+            matcherName: 'toHaveReturnedTimes',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2327,7 +2247,7 @@ describe('toHaveReturnedTimes', () => {
         const matcherService = {
             received: null,
             notModifier: false,
-            macherName: 'toHaveReturnedTimes',
+            matcherName: 'toHaveReturnedTimes',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2354,22 +2274,16 @@ describe('toHaveReturnedTimes', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveReturnedTimes',
+            matcherName: 'toHaveReturnedTimes',
             assertionChain: [ 'test' ]
         } as any;
 
-        try {
-            toHaveReturnedTimes.call(matcherService, 3);
-            fail('Expected to throw an error');
-        } catch (error) {
-            if (error instanceof xJetExpectError) {
-                expect(error.message).toContain(`Expected returns: ${ EXPECTED('3') }`);
-                expect(error.message).toContain(`Received returns: ${ RECEIVED('2') }`);
-                expect(error.message).toContain(`Calls:            ${ RECEIVED('3') }`);
-            } else {
-                throw error;
-            }
-        }
+        const error = thrownBy(() => toHaveReturnedTimes.call(matcherService, 3));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.message).toContain(`Expected returns: ${ xterm.oliveGreen('3') }`);
+        expect(error.message).toContain(`Received returns: ${ xterm.lightCoral('2') }`);
+        expect(error.message).toContain(`Calls:            ${ xterm.lightCoral('3') }`);
     });
 
     test('includes correct information in failure message - negative case', () => {
@@ -2392,21 +2306,15 @@ describe('toHaveReturnedTimes', () => {
         const matcherService = {
             received: mockState,
             notModifier: true,
-            macherName: 'toHaveReturnedTimes',
+            matcherName: 'toHaveReturnedTimes',
             assertionChain: [ 'test' ]
         } as any;
 
-        try {
-            toHaveReturnedTimes.call(matcherService, 2);
-            fail('Expected to throw an error');
-        } catch (error) {
-            if (error instanceof xJetExpectError) {
-                expect(error.message).toContain(`Expected returns: != ${ EXPECTED('2') }`);
-                expect(error.message).toContain(`Calls:               ${ RECEIVED('3') }`);
-            } else {
-                throw error;
-            }
-        }
+        const error = thrownBy(() => toHaveReturnedTimes.call(matcherService, 2));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.message).toContain(`Expected returns: != ${ xterm.oliveGreen('2') }`);
+        expect(error.message).toContain(`Calls:               ${ xterm.lightCoral('3') }`);
     });
 
     test('error includes correct matcherResult details', () => {
@@ -2429,26 +2337,20 @@ describe('toHaveReturnedTimes', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveReturnedTimes',
+            matcherName: 'toHaveReturnedTimes',
             assertionChain: [ 'test' ]
         } as any;
 
         const expected = 3;
 
-        try {
-            toHaveReturnedTimes.call(matcherService, expected);
-            fail('Expected to throw an error');
-        } catch (error) {
-            if (error instanceof xJetExpectError) {
-                expect(error.matcherResult).toBeDefined();
-                expect(error.matcherResult?.pass).toBe(false);
-                expect(error.matcherResult?.name).toBe('toHaveReturnedTimes');
-                expect(error.matcherResult?.received).toBe(mockState);
-                expect(error.matcherResult?.expected).toBe(expected);
-            } else {
-                throw error;
-            }
-        }
+        const error = thrownBy(() => toHaveReturnedTimes.call(matcherService, expected));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.matcherResult).toBeDefined();
+        expect(error.matcherResult?.pass).toBe(false);
+        expect(error.matcherResult?.name).toBe('toHaveReturnedTimes');
+        expect(error.matcherResult?.received).toBe(mockState);
+        expect(error.matcherResult?.expected).toBe(expected);
     });
 });
 
@@ -2473,7 +2375,7 @@ describe('toHaveLastReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveLastReturnedWith',
+            matcherName: 'toHaveLastReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2500,7 +2402,7 @@ describe('toHaveLastReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveLastReturnedWith',
+            matcherName: 'toHaveLastReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2527,7 +2429,7 @@ describe('toHaveLastReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: true,
-            macherName: 'toHaveLastReturnedWith',
+            matcherName: 'toHaveLastReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2554,7 +2456,7 @@ describe('toHaveLastReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: true,
-            macherName: 'toHaveLastReturnedWith',
+            matcherName: 'toHaveLastReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2581,7 +2483,7 @@ describe('toHaveLastReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveLastReturnedWith',
+            matcherName: 'toHaveLastReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2608,7 +2510,7 @@ describe('toHaveLastReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveLastReturnedWith',
+            matcherName: 'toHaveLastReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2635,7 +2537,7 @@ describe('toHaveLastReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveLastReturnedWith',
+            matcherName: 'toHaveLastReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2662,7 +2564,7 @@ describe('toHaveLastReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveLastReturnedWith',
+            matcherName: 'toHaveLastReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2691,7 +2593,7 @@ describe('toHaveLastReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveLastReturnedWith',
+            matcherName: 'toHaveLastReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2714,7 +2616,7 @@ describe('toHaveLastReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveLastReturnedWith',
+            matcherName: 'toHaveLastReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2730,7 +2632,7 @@ describe('toHaveLastReturnedWith', () => {
         const matcherService = {
             received: notAMock,
             notModifier: false,
-            macherName: 'toHaveLastReturnedWith',
+            matcherName: 'toHaveLastReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2741,7 +2643,7 @@ describe('toHaveLastReturnedWith', () => {
         const matcherService = {
             received: undefined,
             notModifier: false,
-            macherName: 'toHaveLastReturnedWith',
+            matcherName: 'toHaveLastReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2752,7 +2654,7 @@ describe('toHaveLastReturnedWith', () => {
         const matcherService = {
             received: null,
             notModifier: false,
-            macherName: 'toHaveLastReturnedWith',
+            matcherName: 'toHaveLastReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2779,23 +2681,17 @@ describe('toHaveLastReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveLastReturnedWith',
+            matcherName: 'toHaveLastReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
-        try {
-            toHaveLastReturnedWith.call(matcherService, 'expected-result');
-            fail('Expected to throw an error');
-        } catch (error) {
-            if (error instanceof xJetExpectError) {
-                expect(error.message).toContain(`Expected returns: ${ EXPECTED('"expected-result"') }`);
-                expect(error.message).toContain('Received returns:');
-                expect(error.message).toContain(`Returns: ${ RECEIVED('3') }`);
-                expect(error.message).toContain(`Calls:   ${ RECEIVED('3') }`);
-            } else {
-                throw error;
-            }
-        }
+        const error = thrownBy(() => toHaveLastReturnedWith.call(matcherService, 'expected-result'));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.message).toContain(`Expected returns: ${ xterm.oliveGreen('"expected-result"') }`);
+        expect(error.message).toContain('Received returns:');
+        expect(error.message).toContain(`Returns: ${ xterm.lightCoral('3') }`);
+        expect(error.message).toContain(`Calls:   ${ xterm.lightCoral('3') }`);
     });
 
     test('includes correct information in failure message - negative case', () => {
@@ -2818,22 +2714,16 @@ describe('toHaveLastReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: true,
-            macherName: 'toHaveLastReturnedWith',
+            matcherName: 'toHaveLastReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
-        try {
-            toHaveLastReturnedWith.call(matcherService, 'expected-result');
-            fail('Expected to throw an error');
-        } catch (error) {
-            if (error instanceof xJetExpectError) {
-                expect(error.message).toContain(`Expected returns: not ${ EXPECTED('"expected-result"') }`);
-                expect(error.message).toContain('Received returns:');
-                expect(error.message).toContain(`Calls: ${ RECEIVED('3') }`);
-            } else {
-                throw error;
-            }
-        }
+        const error = thrownBy(() => toHaveLastReturnedWith.call(matcherService, 'expected-result'));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.message).toContain(`Expected returns: not ${ xterm.oliveGreen('"expected-result"') }`);
+        expect(error.message).toContain('Received returns:');
+        expect(error.message).toContain(`Calls: ${ xterm.lightCoral('3') }`);
     });
 
     test('error includes correct matcherResult details', () => {
@@ -2856,26 +2746,20 @@ describe('toHaveLastReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveLastReturnedWith',
+            matcherName: 'toHaveLastReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
         const expected = 'expected-result';
 
-        try {
-            toHaveLastReturnedWith.call(matcherService, expected);
-            fail('Expected to throw an error');
-        } catch (error) {
-            if (error instanceof xJetExpectError) {
-                expect(error.matcherResult).toBeDefined();
-                expect(error.matcherResult?.pass).toBe(false);
-                expect(error.matcherResult?.name).toBe('toHaveLastReturnedWith');
-                expect(error.matcherResult?.received).toBe(mockState);
-                expect(error.matcherResult?.expected).toBe(expected);
-            } else {
-                throw error;
-            }
-        }
+        const error = thrownBy(() => toHaveLastReturnedWith.call(matcherService, expected));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.matcherResult).toBeDefined();
+        expect(error.matcherResult?.pass).toBe(false);
+        expect(error.matcherResult?.name).toBe('toHaveLastReturnedWith');
+        expect(error.matcherResult?.received).toBe(mockState);
+        expect(error.matcherResult?.expected).toBe(expected);
     });
 });
 
@@ -2901,11 +2785,11 @@ describe('toHaveNthReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveNthReturnedWith',
+            matcherName: 'toHaveNthReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
-        expect(() => toHaveNthReturnedWith.call(matcherService, 2, 'expected-result')).not.toThrow();
+        expect(() => toHaveNthReturnedWith.call(matcherService, 3, 'expected-result')).not.toThrow();
     });
 
     test('fails when mock has nth returned with different value', () => {
@@ -2929,7 +2813,7 @@ describe('toHaveNthReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveNthReturnedWith',
+            matcherName: 'toHaveNthReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2957,7 +2841,7 @@ describe('toHaveNthReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: true,
-            macherName: 'toHaveNthReturnedWith',
+            matcherName: 'toHaveNthReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -2985,11 +2869,11 @@ describe('toHaveNthReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: true,
-            macherName: 'toHaveNthReturnedWith',
+            matcherName: 'toHaveNthReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
-        expect(() => toHaveNthReturnedWith.call(matcherService, 2, 'expected-result')).toThrow(xJetExpectError);
+        expect(() => toHaveNthReturnedWith.call(matcherService, 3, 'expected-result')).toThrow(xJetExpectError);
     });
 
     test('fails when nth return does not exist', () => {
@@ -3012,7 +2896,7 @@ describe('toHaveNthReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveNthReturnedWith',
+            matcherName: 'toHaveNthReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -3039,7 +2923,7 @@ describe('toHaveNthReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveNthReturnedWith',
+            matcherName: 'toHaveNthReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -3066,7 +2950,7 @@ describe('toHaveNthReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveNthReturnedWith',
+            matcherName: 'toHaveNthReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -3093,7 +2977,7 @@ describe('toHaveNthReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveNthReturnedWith',
+            matcherName: 'toHaveNthReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -3122,7 +3006,7 @@ describe('toHaveNthReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveNthReturnedWith',
+            matcherName: 'toHaveNthReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -3145,7 +3029,7 @@ describe('toHaveNthReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveNthReturnedWith',
+            matcherName: 'toHaveNthReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -3171,7 +3055,7 @@ describe('toHaveNthReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveNthReturnedWith',
+            matcherName: 'toHaveNthReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -3197,7 +3081,7 @@ describe('toHaveNthReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveNthReturnedWith',
+            matcherName: 'toHaveNthReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -3223,7 +3107,7 @@ describe('toHaveNthReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveNthReturnedWith',
+            matcherName: 'toHaveNthReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -3239,7 +3123,7 @@ describe('toHaveNthReturnedWith', () => {
         const matcherService = {
             received: notAMock,
             notModifier: false,
-            macherName: 'toHaveNthReturnedWith',
+            matcherName: 'toHaveNthReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -3250,7 +3134,7 @@ describe('toHaveNthReturnedWith', () => {
         const matcherService = {
             received: undefined,
             notModifier: false,
-            macherName: 'toHaveNthReturnedWith',
+            matcherName: 'toHaveNthReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -3261,7 +3145,7 @@ describe('toHaveNthReturnedWith', () => {
         const matcherService = {
             received: null,
             notModifier: false,
-            macherName: 'toHaveNthReturnedWith',
+            matcherName: 'toHaveNthReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
@@ -3289,24 +3173,18 @@ describe('toHaveNthReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveNthReturnedWith',
+            matcherName: 'toHaveNthReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
-        try {
-            toHaveNthReturnedWith.call(matcherService, 2, 'expected-result');
-            fail('Expected to throw an error');
-        } catch (error) {
-            if (error instanceof xJetExpectError) {
-                expect(error.message).toContain('nthCall: 2');
-                expect(error.message).toContain(`Expected returns: ${ EXPECTED('"expected-result"') }`);
-                expect(error.message).toContain('Received returns:');
-                expect(error.message).toContain(`Returns: ${ RECEIVED('3') }`);
-                expect(error.message).toContain(`Calls:   ${ RECEIVED('4') }`);
-            } else {
-                throw error;
-            }
-        }
+        const error = thrownBy(() => toHaveNthReturnedWith.call(matcherService, 2, 'expected-result'));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.message).toContain('nthCall: 2');
+        expect(error.message).toContain(`Expected returns: ${ xterm.oliveGreen('"expected-result"') }`);
+        expect(error.message).toContain('Received returns:');
+        expect(error.message).toContain(`Returns: ${ xterm.lightCoral('3') }`);
+        expect(error.message).toContain(`Calls:   ${ xterm.lightCoral('4') }`);
     });
 
     test('includes correct information in failure message - negative case', () => {
@@ -3330,24 +3208,18 @@ describe('toHaveNthReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: true,
-            macherName: 'toHaveNthReturnedWith',
+            matcherName: 'toHaveNthReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
-        try {
-            toHaveNthReturnedWith.call(matcherService, 2, 'expected-result');
-            fail('Expected to throw an error');
-        } catch (error) {
-            if (error instanceof xJetExpectError) {
-                expect(error.message).toContain('nthCall: 2');
-                expect(error.message).toContain(`Expected returns: not ${ EXPECTED('"expected-result"') }`);
-                expect(error.message).toContain('Received returns:');
-                expect(error.message).toContain(`Returns: ${ RECEIVED('3') }`);
-                expect(error.message).toContain(`Calls:   ${ RECEIVED('4') }`);
-            } else {
-                throw error;
-            }
-        }
+        const error = thrownBy(() => toHaveNthReturnedWith.call(matcherService, 3, 'expected-result'));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.message).toContain('nthCall: 3');
+        expect(error.message).toContain(`Expected returns: not ${ xterm.oliveGreen('"expected-result"') }`);
+        expect(error.message).toContain('Received returns:');
+        expect(error.message).toContain(`Returns: ${ xterm.lightCoral('3') }`);
+        expect(error.message).toContain(`Calls:   ${ xterm.lightCoral('4') }`);
     });
 
     test('error includes correct matcherResult details', () => {
@@ -3371,26 +3243,129 @@ describe('toHaveNthReturnedWith', () => {
         const matcherService = {
             received: mockState,
             notModifier: false,
-            macherName: 'toHaveNthReturnedWith',
+            matcherName: 'toHaveNthReturnedWith',
             assertionChain: [ 'test' ]
         } as any;
 
         const nthCall = 2;
         const expected = 'expected-result';
 
-        try {
-            toHaveNthReturnedWith.call(matcherService, nthCall, expected);
-            fail('Expected to throw an error');
-        } catch (error) {
-            if (error instanceof xJetExpectError) {
-                expect(error.matcherResult).toBeDefined();
-                expect(error.matcherResult?.pass).toBe(false);
-                expect(error.matcherResult?.name).toBe('toHaveNthReturnedWith');
-                expect(error.matcherResult?.received).toBe(mockState);
-                expect(error.matcherResult?.expected).toBe(expected);
-            } else {
-                throw error;
+        const error = thrownBy(() => toHaveNthReturnedWith.call(matcherService, nthCall, expected));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.matcherResult).toBeDefined();
+        expect(error.matcherResult?.pass).toBe(false);
+        expect(error.matcherResult?.name).toBe('toHaveNthReturnedWith');
+        expect(error.matcherResult?.received).toBe(mockState);
+        expect(error.matcherResult?.expected).toBe(expected);
+    });
+});
+
+describe('toHaveReturnedWith', () => {
+    const createMockState = (results: Array<{ type: string; value: unknown }>) => ({
+        name: 'mockFn',
+        xJetMock: true,
+        mock: { calls: results.map(() => []), contexts: [], instances: [], invocationCallOrder: [], results }
+    });
+
+    const createService = (results: Array<{ type: string; value: unknown }>, notModifier = false) => <any> {
+        notModifier,
+        received: createMockState(results),
+        assertionChain: [ 'toHaveReturnedWith' ]
+    };
+
+    test('should pass when any call returned the expected value', () => {
+        const service = createService([
+            { type: 'return', value: 1 },
+            { type: 'return', value: { id: 2 } }
+        ]);
+
+        expect(() => toHaveReturnedWith.call(service, { id: 2 })).not.toThrow();
+    });
+
+    test('should pass with an asymmetric matcher', () => {
+        const service = createService([{ type: 'return', value: { id: 2, name: 'a' } }]);
+
+        expect(() => toHaveReturnedWith.call(service, expect.objectContaining({ id: 2 }))).not.toThrow();
+    });
+
+    test('should never match the value of a call that threw', () => {
+        const service = createService([{ type: 'throw', value: 'boom' }]);
+        const error = thrownBy(() => toHaveReturnedWith.call(service, 'boom'));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.message).toContain(`Returns: ${ xterm.lightCoral('0') }`);
+        expect(error.message).toContain(`Calls:   ${ xterm.lightCoral('1') }`);
+    });
+
+    test('should fail with .not when a call returned the expected value', () => {
+        const service = createService([{ type: 'return', value: 'a' }], true);
+        const error = thrownBy(() => toHaveReturnedWith.call(service, 'a'));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.message).toContain(`Expected returns: not ${ xterm.oliveGreen('"a"') }`);
+    });
+
+    test('should throw a type error when the received value is not a mock', () => {
+        const service = <any> { received: () => 1, notModifier: false, assertionChain: [ 'toHaveReturnedWith' ] };
+
+        expect(() => toHaveReturnedWith.call(service, 1)).toThrow(xJetTypeError);
+    });
+});
+
+describe('the call that nthCall and the last call point at', () => {
+    const service = <any> {
+        notModifier: false,
+        assertionChain: [ 'test' ],
+        received: {
+            name: 'mockFn',
+            xJetMock: true,
+            mock: {
+                calls: [[], [], []],
+                contexts: [],
+                instances: [],
+                invocationCallOrder: [],
+                results: [
+                    { type: 'return', value: 'a' },
+                    { type: 'throw', value: new Error('b') },
+                    { type: 'return', value: 'c' }
+                ]
             }
         }
+    };
+
+    test('should count a call that threw when it resolves nthCall', () => {
+        expect(() => toHaveNthReturnedWith.call(service, 2, 'c')).toThrow(xJetExpectError);
+        expect(() => toHaveNthReturnedWith.call(service, 3, 'c')).not.toThrow();
+    });
+
+    test('should fail toHaveLastReturnedWith when the last call threw', () => {
+        const mock = {
+            ...service.received.mock,
+            results: [{ type: 'return', value: 'a' }, { type: 'throw', value: new Error('b') }]
+        };
+        const threwLast = {
+            ...service,
+            received: { ...service.received, mock }
+        };
+
+        expect(() => toHaveLastReturnedWith.call(threwLast, 'a')).toThrow(xJetExpectError);
+    });
+});
+
+describe('the nthCall that toHaveBeenNthCalledWith accepts', () => {
+    test('should fail for call 0 instead of checking the last call', () => {
+        const service = <any> {
+            notModifier: false,
+            assertionChain: [ 'toHaveBeenNthCalledWith' ],
+            received: {
+                name: 'mockFn',
+                xJetMock: true,
+                mock: { calls: [[ 'a' ], [ 'b' ]], results: [], contexts: [], instances: [], invocationCallOrder: [] }
+            }
+        };
+
+        expect(() => toHaveBeenNthCalledWith.call(service, 0, 'b')).toThrow(xJetExpectError);
+        expect(() => toHaveBeenNthCalledWith.call(service, 2, 'b')).not.toThrow();
     });
 });

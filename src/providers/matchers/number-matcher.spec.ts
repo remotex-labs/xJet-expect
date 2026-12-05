@@ -15,7 +15,22 @@ import { toBeCloseTo, toBeGreaterThan } from '@matchers/number.matcher';
 import { toBeGreaterThanOrEqual, toBeLessThan, toBeLessThanOrEqual } from '@matchers/number.matcher';
 
 /**
- * CreateMatcherService
+ * Helpers
+ */
+
+/**
+ * Builds the minimal matcher service that the numeric matchers read.
+ *
+ * @param received - The value under test
+ * @param notModifier - Whether the matcher runs under `.not`
+ * @param assertionChain - The chain that the failure statement prints
+ * @returns An object with only the fields that a matcher reads
+ *
+ * @remarks
+ * A test calls the matcher directly through `call` with this object as `this`,
+ * so it checks the matcher without going through `expect`.
+ *
+ * @since 1.0.0
  */
 
 function createMatcher(received: unknown, notModifier = false, assertionChain: Array<string> = [ 'test' ]): MatcherService<number> {
@@ -106,6 +121,22 @@ describe('toBeCloseTo', () => {
         expect(() => toBeCloseTo.call(ms, 2.0, 0)).toThrow(xJetExpectError);
     });
 });
+
+/**
+ * Registers the pass, fail, and `.not` specs of one numeric comparison matcher.
+ *
+ * @param matcherFn - The matcher under test
+ * @param name - The name that the `describe` block takes
+ * @param operator - The comparison that the matcher performs
+ * @param passCases - Pairs of received and expected values that must pass
+ * @param failCases - Pairs of received and expected values that must fail
+ *
+ * @remarks
+ * The four comparison matchers share one contract,
+ * so a table per matcher drives the same set of tests for each of them.
+ *
+ * @since 1.0.0
+ */
 
 function testComparisonMatcher(
     matcherFn: (this: MatcherService<NumericType>, expected: NumericType) => void,
@@ -206,3 +237,14 @@ testComparisonMatcher(
         [ BigInt(6), BigInt(5) ]
     ]
 );
+
+describe('the infinite values that toBeCloseTo accepts', () => {
+    test('should pass for the same infinity', () => {
+        expect(() => toBeCloseTo.call(createMatcher(Infinity), Infinity)).not.toThrow();
+        expect(() => toBeCloseTo.call(createMatcher(-Infinity), -Infinity)).not.toThrow();
+    });
+
+    test('should fail for opposite infinities', () => {
+        expect(() => toBeCloseTo.call(createMatcher(Infinity), -Infinity)).toThrow(xJetExpectError);
+    });
+});

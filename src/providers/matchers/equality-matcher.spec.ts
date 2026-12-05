@@ -10,10 +10,24 @@ import type { MatcherService } from '@services/matcher.service';
 
 import { xJetExpectError } from '@errors/expect.error';
 import { toBe, toBeDefined, toBeFalsy, toBeNaN } from '@matchers/equality.matcher';
-import { toBeNull, toBeTruthy, toBeUndefined, toEqual } from '@matchers/equality.matcher';
+import { toBeNull, toBeTruthy, toBeUndefined, toEqual, toStrictEqual } from '@matchers/equality.matcher';
 
 /**
- * CreateMatcherService
+ * Helpers
+ */
+
+/**
+ * Builds the minimal matcher service that the equality matchers read.
+ *
+ * @param received - The value under test
+ * @param notModifier - Whether the matcher runs under `.not`
+ * @returns An object with only the fields that a matcher reads
+ *
+ * @remarks
+ * A test calls the matcher directly through `call` with this object as `this`,
+ * so it checks the matcher without going through `expect`.
+ *
+ * @since 1.0.0
  */
 
 function createMatcherService(received: unknown, notModifier = false) {
@@ -22,6 +36,29 @@ function createMatcherService(received: unknown, notModifier = false) {
         notModifier,
         assertionChain: [ 'toBe' ]
     } as unknown as MatcherService;
+}
+
+/**
+ * Runs a callback and returns the value that it threw.
+ *
+ * @param callback - The code that must throw
+ * @returns The thrown value
+ *
+ * @remarks
+ * Fails the test when the callback returns normally,
+ * so the assertions on the thrown value can never pass by accident.
+ *
+ * @since 3.0.0
+ */
+
+function thrownBy(callback: () => unknown): any {
+    try {
+        callback();
+    } catch (error) {
+        return error;
+    }
+
+    throw new Error('Expected the callback to throw');
 }
 
 /**
@@ -83,26 +120,20 @@ describe('toBe matcher - edge cases', () => {
         const obj1 = { a: 1, b: { c: 2 } };
         const obj2 = { a: 1, b: { c: 2 } };
 
-        try {
-            toBe.call(createMatcherService(obj1), obj2);
-            throw new Error('Expected to throw');
-        } catch (e: any) {
-            expect(e).toBeInstanceOf(xJetExpectError);
-            expect(e.message).toMatch(/replace "toBe" with "toEqual"/);
-        }
+        const error = thrownBy(() => toBe.call(createMatcherService(obj1), obj2));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.message).toMatch(/replace "toBe" with "toEqual"/);
     });
 
     test('throws without note if deep not equal', () => {
         const obj1 = { a: 1 };
         const obj2 = { a: 2 };
 
-        try {
-            toBe.call(createMatcherService(obj1), obj2);
-            throw new Error('Expected to throw');
-        } catch (e: any) {
-            expect(e).toBeInstanceOf(xJetExpectError);
-            expect(e.message).not.toMatch(/replace "toBe" with "toEqual"/);
-        }
+        const error = thrownBy(() => toBe.call(createMatcherService(obj1), obj2));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.message).not.toMatch(/replace "toBe" with "toEqual"/);
     });
 
     test('passes when asymmetric matcher matches', () => {
@@ -121,13 +152,10 @@ describe('toBe matcher - edge cases', () => {
             matches: xJet.fn(() => false)
         };
 
-        try {
-            toBe.call(createMatcherService('foo'), asymmetric);
-            throw new Error('Expected to throw');
-        } catch (e) {
-            expect(e).toBeInstanceOf(xJetExpectError);
-            expect(asymmetric.matches).toHaveBeenCalledWith('foo');
-        }
+        const error = thrownBy(() => toBe.call(createMatcherService('foo'), asymmetric));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(asymmetric.matches).toHaveBeenCalledWith('foo');
     });
 
     // with notModifier = true, invert throw behavior
@@ -421,5 +449,33 @@ describe('toBeDefined matcher', () => {
     test('throws when notModifier true and value is defined', () => {
         const ms = createMatcherService(123, true);
         expect(() => toBeDefined.call(ms)).toThrow(xJetExpectError);
+    });
+});
+
+describe('toStrictEqual', () => {
+    class Point {
+        x = 1;
+    }
+
+    test('should pass for values with the same keys and types', () => {
+        expect(() => toStrictEqual.call(createMatcherService(new Point()), new Point())).not.toThrow();
+    });
+
+    test('should fail with a note when only the types differ', () => {
+        const error = thrownBy(() => toStrictEqual.call(createMatcherService(new Point()), { x: 1 }));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.message).toContain('their types or array holes differ');
+    });
+
+    test('should fail without the note when the values differ', () => {
+        const error = thrownBy(() => toStrictEqual.call(createMatcherService({ x: 1 }), { x: 2 }));
+
+        expect(error).toBeInstanceOf(xJetExpectError);
+        expect(error.message).not.toContain('their types or array holes differ');
+    });
+
+    test('should pass with .not when the types differ', () => {
+        expect(() => toStrictEqual.call(createMatcherService(new Point(), true), { x: 1 })).not.toThrow();
     });
 });
