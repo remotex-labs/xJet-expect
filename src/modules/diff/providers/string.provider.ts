@@ -102,111 +102,73 @@ function countCommonBackward(this: ContextInterface): number {
 }
 
 /**
- * Reconstructs the edit path from the trace matrix created during the Myers diff algorithm execution.
- *
- * @param trace - Array of vectors storing the x coordinates for each diagonal at each edit distance
- * @param offset - Offset value for indexing into the vectors (typically max edit distance)
- * @param dFinal - The final edit distance at which the end point was found
+ * The largest number of trace entries that one diff keeps before it gives up on finding a minimal path.
  *
  * @remarks
- * This function works by backtracking through the trace matrix, starting from the endpoint and
- * following the path back to the start. It reconstructs the sequence of operations (inserts,
- * deletes, and equals) needed to transform the first sequence into the second sequence.
+ * The forward pass stores `2d + 1` entries for every edit distance `d`, so the trace grows with the square of `d`.
+ * Four million entries allow an edit distance of about 2,000 and stay near 32 MB.
+ * Past that limit, the changed middle region is reported as one deletion and one insertion,
+ * which keeps two large and unrelated inputs from exhausting the heap.
  *
- * The backtracking process involves determining whether horizontal, vertical, or diagonal
- * movements were made in the edit graph, corresponding to insertions, deletions, or matches
- * respectively.
- *
- * @example
- * ```ts
- * const context = {
- *   aStart: 0, aEnd: textA.length,
- *   bStart: 0, bEnd: textB.length,
- *   isMatch: (i, j) => textA[i] === textB[j],
- *   foundSubsequence: (n, aIdx, bIdx) => { \/* handle subsequence *\/ }
- * };
- *
- * // During findMiddleSnake:
- * backtrackFlat.call(context, trace, max, dFinal);
- * ```
- *
- * @see findMiddleSnake
- * @see diffSequence
- *
- * @since 1.0.0
+ * @since 3.0.0
  */
 
-function backtrackFlat(this: ContextInterface, trace: Array<number[]>, offset: number, dFinal: number): void {
+const MAX_TRACE_SIZE = 4_000_000;
+
+/**
+ * Walks the trace of {@link findMiddleSnake} back from the end point and reports every common run.
+ *
+ * @param trace - The furthest x reached on each diagonal, one compact row per edit distance
+ * @param dFinal - The edit distance at which the forward pass reached the end point
+ *
+ * @remarks
+ * Row `d` holds diagonal `k` at index `k + d`, so it needs `2d + 1` entries instead of one entry per diagonal of the input.
+ * Each step picks the diagonal that the forward pass came from,
+ * reports the diagonal moves as single common items, and reports the edit itself as an empty run.
+ * The runs are collected backward and then reported in order, as `foundSubsequence` expects.
+ *
+ * @since 3.0.0
+ */
+
+function backtrackFlat(this: ContextInterface, trace: Array<Array<number>>, dFinal: number): void {
     let x = this.aEnd - this.aStart;
     let y = this.bEnd - this.bStart;
-    const result: Array<[ number, number, number ]> = [];
+    const steps: Array<[ number, number, number ]> = [];
 
     for (let d = dFinal; d > 0; d--) {
-        const vPrev = trace[d - 1];
+        const previous = trace[d - 1];
+        const offset = d - 1;
         const k = x - y;
-
-        let prevK: number;
-        const kMinus = vPrev[k - 1 + offset];
-        const kPlus = vPrev[k + 1 + offset];
-
-        if (k === -d || (k !== d && kMinus < kPlus)) {
-            prevK = k + 1;
-        } else {
-            prevK = k - 1;
-        }
-
-        const prevKIndex = prevK + offset;
-        const prevX = vPrev[prevKIndex];
+        const prevK = k === -d || (k !== d && previous[k - 1 + offset] < previous[k + 1 + offset]) ? k + 1 : k - 1;
+        const prevX = previous[prevK + offset];
         const prevY = prevX - prevK;
 
-        // Diagonal: matching characters
         while (x > prevX && y > prevY) {
             --x;
             --y;
-            result.push([ 1, this.aStart + x, this.bStart + y ]);
+            steps.push([ 1, this.aStart + x, this.bStart + y ]);
         }
 
-        if (x === prevX) {
-            result.push([ 0, this.aStart + prevX, this.bStart + prevY ]);
-        } else {
-            result.push([ 0, this.aStart + prevX, this.bStart + prevY ]);
-        }
-
+        steps.push([ 0, this.aStart + prevX, this.bStart + prevY ]);
         x = prevX;
         y = prevY;
     }
 
-    for (const item of result.reverse()) {
-        this.foundSubsequence(...item);
+    for (let i = steps.length - 1; i >= 0; i--) {
+        this.foundSubsequence(...steps[i]);
     }
 }
 
 /**
- * Implements the central part of Myers' diff algorithm by finding the middle snake of the shortest edit script.
+ * Finds a shortest edit path through the current range with the greedy forward pass of the Myers algorithm.
  *
  * @remarks
- * This function implements the core of the Myers diff algorithm. It works by:
- * 1. Computing the length of both sequences
- * 2. Iterating through possible edit distances (d)
- * 3. For each d, computing the furthest reaching paths along each diagonal k
- * 4. When the paths from opposite directions meet, a middle snake is found
- * 5. Calling backtrackFlat to reconstruct the edit path when end point is reached
+ * Each edit distance `d` extends every diagonal `k` in `[-d, d]` as far as the items match,
+ * and stores the reached x in a compact row of `2d + 1` entries for {@link backtrackFlat}.
+ * The pass stops at the first `d` that reaches the end of both ranges, which makes the path minimal.
  *
- * The algorithm uses a "divide and conquer" approach to find the shortest edit script
- * between two sequences efficiently, with worst-case time complexity of O((n+m)D).
- *
- * @example
- * ```ts
- * const context = {
- *   aStart: 0, aEnd: text1.length,
- *   bStart: 0, bEnd: text2.length,
- *   isMatch: (i, j) => text1[i] === text2[j]
- * };
- * findMiddleSnake.call(context);
- * ```
- *
- * @see backtrackFlat
- * @see diffSequence
+ * When the trace would grow past {@link MAX_TRACE_SIZE}, the pass returns without reporting anything,
+ * and the caller treats the whole range as changed.
  *
  * @since 1.0.0
  */
@@ -215,24 +177,21 @@ function findMiddleSnake(this: ContextInterface): void {
     const n = this.aEnd - this.aStart;
     const m = this.bEnd - this.bStart;
     const max = n + m;
-
-    let dFinal = 0;
-    const v = new Array(2 * max + 1).fill(0);
-    const trace: Array<number[]> = [];
+    const v = new Array<number>(2 * max + 1).fill(0);
+    const trace: Array<Array<number>> = [];
+    let traceSize = 0;
 
     for (let d = 0; d <= max; d++) {
-        const vCopy = new Array(2 * max + 1);
-        trace[d] = vCopy;
+        traceSize += 2 * d + 1;
+        if (traceSize > MAX_TRACE_SIZE) return;
+
+        const row = new Array<number>(2 * d + 1);
+        trace.push(row);
 
         for (let k = -d; k <= d; k += 2) {
-            const kIndex = k + max;
-
-            let x: number;
-            if (k === -d || (k !== d && v[k - 1 + max] < v[k + 1 + max])) {
-                x = v[k + 1 + max];
-            } else {
-                x = v[k - 1 + max] + 1;
-            }
+            let x = k === -d || (k !== d && v[k - 1 + max] < v[k + 1 + max])
+                ? v[k + 1 + max]
+                : v[k - 1 + max] + 1;
 
             let y = x - k;
             while (x < n && y < m && this.isMatch(this.aStart + x, this.bStart + y)) {
@@ -240,13 +199,9 @@ function findMiddleSnake(this: ContextInterface): void {
                 y++;
             }
 
-            v[kIndex] = x;
-            vCopy[kIndex] = x;
-            if (x >= n && y >= m) {
-                dFinal = d;
-
-                return backtrackFlat.call(this, trace, max, dFinal);
-            }
+            v[k + max] = x;
+            row[k + d] = x;
+            if (x >= n && y >= m) return backtrackFlat.call(this, trace, d);
         }
     }
 }
@@ -439,33 +394,25 @@ export function diffStringsRaw(a: string, b: string): Array<DiffSegmentType> {
 }
 
 /**
- * Compares two arrays of strings line by line and returns an array of diff operations.
+ * Compares two arrays of lines and returns the minimal list of line operations.
  *
- * @param a - First array of strings (lines) to compare
- * @param b - Second array of strings (lines) to compare
- * @returns Array of diff operations, where each operation is a tuple of [type, text]
+ * @param a - The lines of the expected value
+ * @param b - The lines of the received value
+ * @returns The operations, each a tuple of the operation type and the line
  *
  * @remarks
- * This function implements a line-by-line comparison algorithm that identifies differences
- * between two text arrays. The comparison is performed using strict equality between lines.
+ * Two lines also match when they differ only by a trailing comma.
+ * A serialized object puts a comma after every property except the last,
+ * so adding a property would otherwise mark the previous last line as changed.
+ * A matched pair reports the line that carries the comma.
  *
- * The function produces a sequence of operations (delete, insert, equal) that represent
- * the minimal set of changes needed to transform the first array into the second array.
- * Each operation is represented as a tuple where:
- * - The first element is the operation type (-1 for delete, 0 for equal, 1 for insert)
- * - The second element is the affected line
+ * The comma check runs once per line, and the input arrays are never modified.
  *
  * @example
  * ```ts
- * const result = diffLinesRaw(
- *   ['line 1', 'line 2', 'line 3'],
- *   ['line 1', 'new line', 'line 3']
- * );
- * // Returns: [[0, 'line 1'], [-1, 'line 2'], [1, 'new line'], [0, 'line 3']]
+ * diffLinesRaw([ 'line 1', 'line 2' ], [ 'line 1', 'new line' ]);
+ * // [ [ 0, 'line 1' ], [ -1, 'line 2' ], [ 1, 'new line' ] ]
  * ```
- *
- * @see DiffTypes
- * @see DiffSegmentType
  *
  * @since 1.0.0
  */
@@ -474,52 +421,25 @@ export function diffLinesRaw(a: Array<string>, b: Array<string>): Array<DiffSegm
     let aIndex = 0;
     let bIndex = 0;
     const diffs: Array<DiffSegmentType> = [];
+    const aComma = a.map(line => line.trimEnd().endsWith(','));
+    const bComma = b.map(line => line.trimEnd().endsWith(','));
 
-    createDiff(a.length, b.length, (iA: number, iB: number): boolean => {
-        // Why do we do this?
-        // When serializing objects, the last property does NOT have a trailing comma because that is a valid syntax.
-        // For example,
-        // { name: "ssss" }
-        //
-        // But if one object has an extra property, it will have a comma on the previous last property:
-        // { name: "ssss", yyy: "sdx" }
-        //
-        // This means during diffing, one line might have a trailing comma and the other might not.
-        // This causes false positives where the diff thinks lines differ when only the comma is missing.
-        //
-        // To fix this, if one line has a trailing comma but the other doesn't,
-        // we add the missing comma to the line without it before comparing.
-        // This normalizes the lines so the diff ignores trailing comma differences.
+    const isMatch = (iA: number, iB: number): boolean => {
+        if (aComma[iA] === bComma[iB]) return a[iA] === b[iB];
 
-        const hasCommaA = a[iA].trimEnd().endsWith(',');
-        const hasCommaB = b[iB].trimEnd().endsWith(',');
+        return aComma[iA] ? a[iA] === `${ b[iB] },` : `${ a[iA] },` === b[iB];
+    };
 
-        if (hasCommaA && !hasCommaB) {
-            b[iB] += ',';
-        } else if (!hasCommaA && hasCommaB) {
-            a[iA] += ',';
-        }
-
-        return a[iA] ===  b[iB];
-    }, (nCommon: number, aCommon: number, bCommon: number): void => {
-        for (; aIndex !== aCommon; aIndex += 1) {
-            diffs.push([ DiffTypes.DELETE, a[aIndex] ]);
-        }
-        for (; bIndex !== bCommon; bIndex += 1) {
-            diffs.push([ DiffTypes.INSERT, b[bIndex] ]);
-        }
+    createDiff(a.length, b.length, isMatch, (nCommon: number, aCommon: number, bCommon: number): void => {
+        for (; aIndex !== aCommon; aIndex += 1) diffs.push([ DiffTypes.DELETE, a[aIndex] ]);
+        for (; bIndex !== bCommon; bIndex += 1) diffs.push([ DiffTypes.INSERT, b[bIndex] ]);
         for (; nCommon !== 0; nCommon -= 1, aIndex += 1, bIndex += 1) {
-            diffs.push([ DiffTypes.EQUAL, b[bIndex] ]);
+            diffs.push([ DiffTypes.EQUAL, aComma[aIndex] && !bComma[bIndex] ? `${ b[bIndex] },` : b[bIndex] ]);
         }
     });
 
-    // After the last common subsequence, push remaining change items.
-    for (; aIndex !== a.length; aIndex += 1) {
-        diffs.push([ DiffTypes.DELETE, a[aIndex] ]);
-    }
-    for (; bIndex !== b.length; bIndex += 1) {
-        diffs.push([ DiffTypes.INSERT, b[bIndex] ]);
-    }
+    for (; aIndex !== a.length; aIndex += 1) diffs.push([ DiffTypes.DELETE, a[aIndex] ]);
+    for (; bIndex !== b.length; bIndex += 1) diffs.push([ DiffTypes.INSERT, b[bIndex] ]);
 
     return diffs;
 }
