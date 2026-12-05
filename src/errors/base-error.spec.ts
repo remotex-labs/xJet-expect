@@ -5,7 +5,17 @@
 import { xJetBaseError } from '@errors/base.error';
 
 /**
- * Implementation
+ * Helpers
+ */
+
+/**
+ * A concrete subclass of the abstract `xJetBaseError`.
+ *
+ * @remarks
+ * The base class cannot be constructed on its own,
+ * so the specs construct this subclass to reach its constructor and `toJSON`.
+ *
+ * @since 1.0.0
  */
 
 class TestError extends xJetBaseError {

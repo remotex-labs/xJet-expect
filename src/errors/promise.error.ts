@@ -8,8 +8,8 @@ import type { OptionsPromiseErrorInterface } from '@errors/interfaces/promise-er
  * Imports
  */
 
+import { xterm } from '@remotex-labs/xansi';
 import { xJetBaseError } from '@errors/base.error';
-import { RECEIVED } from '@components/color.component';
 import { serialize } from '@components/serialize.component';
 import { composeStatement } from '@components/format.component';
 
@@ -25,20 +25,19 @@ import { composeStatement } from '@components/format.component';
  *
  * Formatting is handled using:
  * - composeStatement to construct the matcher statement.
- * - RECEIVED for styling the received value.
+ * - `xterm.lightCoral` for styling the received value.
  * - serialize to generate a readable string representation.
  *
  * @example
  * ```ts
  * throw new xJetPromiseError({
- *   message: `${RECEIVED('received')} promise resolved instead of rejected`,
+ *   message: `${xterm.lightCoral('received')} promise resolved instead of rejected`,
  *   received: myValue,
  *   promiseKind: 'Resolved',
  *   assertionChain: ['rejects', 'toThrow'],
  * });
  * ```
  *
- * @see RECEIVED
  * @see serialize
  * @see composeStatement
  * @see OptionsPromiseErrorInterface
@@ -69,7 +68,7 @@ export class xJetPromiseError extends xJetBaseError {
             `${ composeStatement(options) }\n`,
             `Matcher error: ${ options.message }`,
             `${ options.promiseKind } to value: ${
-                RECEIVED(serialize(options.received, '').join(' '))
+                xterm.lightCoral(serialize(options.received, '').join(' '))
             }`
         ];
 

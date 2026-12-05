@@ -1,4 +1,10 @@
 /**
+ * Imports
+ */
+
+import { serializesError } from '@components/object.component';
+
+/**
  * Base abstract error class for all xJet-specific errors
  *
  * Extends the native `Error` class with improved stack trace handling
@@ -22,7 +28,6 @@
  *
  * @since 1.0.0
  */
-import { serializesError } from '@components/object.component';
 
 export abstract class xJetBaseError extends Error {
     /**
@@ -41,7 +46,7 @@ export abstract class xJetBaseError extends Error {
      * throw new MyError('Something went wrong');
      * ```
      *
-     * @since 1.0.0
+     * @since 1.0.5
      */
 
     protected constructor(message: string, name: string = 'xJetError') {
