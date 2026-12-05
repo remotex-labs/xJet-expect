@@ -27,6 +27,19 @@ import { isAsymmetric } from '@components/object.component';
 const INDENT = '  ';
 
 /**
+ * The marker that stands for a hole in a sparse array.
+ *
+ * @remarks
+ * {@link serializeArray} puts it in place of every missing index,
+ * and {@link serializePrimitive} prints it as `<empty>`,
+ * so `[ , 1 ]` and `[ undefined, 1 ]` serialize differently.
+ *
+ * @since 3.0.0
+ */
+
+const EMPTY_ITEM = Symbol('empty');
+
+/**
  * Converts primitive JavaScript values to their string representation.
  *
  * @param element - The value to be serialized
@@ -63,6 +76,7 @@ export function serializePrimitive(element: unknown): string | null {
     if (typeof element === 'string') return element.includes('\n') ? null : `"${ element }"`;
     if (typeof element === 'number') return `${ Number.isFinite(element) ? element : element.toString() }`;
     if (typeof element === 'boolean') return `${ element }`;
+    if (element === EMPTY_ITEM) return '<empty>';
     if (typeof element === 'symbol') return `${ element.toString() }`;
     if (typeof element === 'bigint') return `${ element }n`;
     if (typeof element === 'function') return `[Function: ${ element.name || 'anonymous' }]`;
@@ -70,7 +84,7 @@ export function serializePrimitive(element: unknown): string | null {
     if (element === null) return 'null';
     if (element === undefined) return 'undefined';
     if (isAsymmetric(element)) return element.expectedLabel ?? element.constructor.name;
-    if (element instanceof Date) return `[Date: ${ element.toISOString() }]`;
+    if (element instanceof Date) return Number.isNaN(element.getTime()) ? '[Date: Invalid Date]' : `[Date: ${ element.toISOString() }]`;
     if (element instanceof RegExp) return element.toString();
     if (element instanceof Error) return `[${ element.name }: ${ element.message }]`;
     if (element instanceof Promise) return '[Promise <pending>]';
@@ -180,12 +194,82 @@ export function appendLines(source: Array<string>, target: Array<string>, key: s
 }
 
 /**
+ * Serializes the entries of a container between an opening and a closing bracket.
+ *
+ * @param entries - The key prefix and the value of every entry, in output order
+ * @param open - The opening line, such as `Map {`
+ * @param close - The closing bracket
+ * @param empty - The single line printed for a container without entries
+ * @param lines - The output lines to append to
+ * @param indent - The indentation for each nested line
+ * @param seen - The objects already on the current path, for circular references
+ *
+ * @remarks
+ * Every container serializer shares this loop, so a Map, an array, a Set, and a plain object
+ * format their nested values, commas, and indentation the same way.
+ * Each value goes through {@link serializeValue} and then {@link appendLines}.
+ *
+ * @since 3.0.0
+ */
+
+function serializeEntries(
+    entries: Array<[ string, unknown ]>, open: string, close: string, empty: string,
+    lines: Array<string>, indent: string, seen: WeakSet<object>
+): void {
+    if (entries.length === 0) {
+        lines.push(empty);
+
+        return;
+    }
+
+    lines.push(open);
+    for (let i = 0; i < entries.length; i++) {
+        const subLines: Array<string> = [];
+        serializeValue(entries[i][1], subLines, indent, seen);
+        appendLines(subLines, lines, entries[i][0], i === entries.length - 1, indent);
+    }
+
+    lines.push(close);
+}
+
+/**
+ * Serializes the numbers of a byte or typed array, one per line.
+ *
+ * @param values - The numbers to print
+ * @param open - The opening line, such as `Uint8Array [`
+ * @param close - The closing bracket
+ * @param empty - The single line printed for an empty array
+ * @param lines - The output lines to append to
+ * @param indent - The indentation for each number
+ *
+ * @remarks
+ * The numbers are primitives, so this skips the nested serialization that {@link serializeEntries} performs.
+ *
+ * @since 3.0.0
+ */
+
+function serializeNumbers(values: ArrayLike<number>, open: string, close: string, empty: string, lines: Array<string>, indent: string): void {
+    if (values.length === 0) {
+        lines.push(empty);
+
+        return;
+    }
+
+    lines.push(open);
+    for (let i = 0; i < values.length; i++) {
+        lines.push(`${ indent }${ values[i] }${ i === values.length - 1 ? '' : ',' }`);
+    }
+
+    lines.push(close);
+}
+
+/**
  * Serializes a JavaScript Map object into a multi-line string representation.
  *
  * @param map - The Map object to serialize
  * @param lines - Array of strings where the serialized representation will be added
  * @param indent - String used for indentation of nested structures
- * @param seen - Set of objects that have already been serialized (used to detect circular references)
+ * @param seen - The objects on the current path, which mark a circular reference
  * @returns void - Modifies the line's array in place
  *
  * @remarks
@@ -227,21 +311,8 @@ export function appendLines(source: Array<string>, target: Array<string>, key: s
  */
 
 export function serializeMap(map: Map<unknown, unknown>, lines: Array<string>, indent: string, seen: WeakSet<object>): void {
-    if (map.size === 0) {
-        lines.push('Map {}');
-
-        return;
-    }
-
-    lines.push('Map {');
-    const entries = Array.from(map.entries());
-    entries.forEach(([ key, val ], i) => {
-        const keyStr = serializeMapKey(key);
-        const subLines: Array<string> = [];
-        serializeValue(val, subLines, indent, seen);
-        appendLines(subLines, lines, `${ keyStr } => `, i === entries.length - 1, indent);
-    });
-    lines.push('}');
+    const entries = Array.from(map, ([ key, value ]): [ string, unknown ] => [ `${ serializeMapKey(key) } => `, value ]);
+    serializeEntries(entries, 'Map {', '}', 'Map {}', lines, indent, seen);
 }
 
 /**
@@ -250,7 +321,7 @@ export function serializeMap(map: Map<unknown, unknown>, lines: Array<string>, i
  * @param arr - The array to be serialized
  * @param lines - Array of strings where the serialized representation will be added
  * @param indent - String used for indentation of nested structures
- * @param seen - Set of objects that have already been serialized (used to detect circular references)
+ * @param seen - The objects on the current path, which mark a circular reference
  * @returns void - Modifies the line's array in place
  *
  * @remarks
@@ -265,6 +336,8 @@ export function serializeMap(map: Map<unknown, unknown>, lines: Array<string>, i
  *
  * The function is designed to work with arrays containing elements of any type,
  * including complex nested structures, by recursively serializing each element.
+ *
+ * A hole in a sparse array prints as `<empty>`, so it stays distinct from an `undefined` item.
  *
  * @example
  * ```ts
@@ -293,19 +366,8 @@ export function serializeMap(map: Map<unknown, unknown>, lines: Array<string>, i
  */
 
 export function serializeArray(arr: Array<unknown>, lines: Array<string>, indent: string, seen: WeakSet<object>): void {
-    if (arr.length === 0) {
-        lines.push('[]');
-
-        return;
-    }
-
-    lines.push('[');
-    arr.forEach((item, i) => {
-        const subLines: Array<string> = [];
-        serializeValue(item, subLines, indent, seen);
-        appendLines(subLines, lines, '', i === arr.length - 1, indent);
-    });
-    lines.push(']');
+    const entries = Array.from(arr, (item, index): [ string, unknown ] => [ '', index in arr ? item : EMPTY_ITEM ]);
+    serializeEntries(entries, '[', ']', '[]', lines, indent, seen);
 }
 
 /**
@@ -314,7 +376,7 @@ export function serializeArray(arr: Array<unknown>, lines: Array<string>, indent
  * @param set - The Set object to serialize
  * @param lines - Array of strings where the serialized representation will be added
  * @param indent - String used for indentation of nested structures
- * @param seen - Set of objects that have already been serialized (used to detect circular references)
+ * @param seen - The objects on the current path, which mark a circular reference
  * @returns void - Modifies the line's array in place
  *
  * @remarks
@@ -357,20 +419,7 @@ export function serializeArray(arr: Array<unknown>, lines: Array<string>, indent
  */
 
 export function serializeSet(set: Set<unknown>, lines: Array<string>, indent: string, seen: WeakSet<object>): void {
-    if (set.size === 0) {
-        lines.push('Set {}');
-
-        return;
-    }
-
-    lines.push('Set {');
-    const arr = Array.from(set);
-    arr.forEach((item, i) => {
-        const subLines: Array<string> = [];
-        serializeValue(item, subLines, indent, seen);
-        appendLines(subLines, lines, '', i === arr.length - 1, indent);
-    });
-    lines.push('}');
+    serializeEntries(Array.from(set, (item): [ string, unknown ] => [ '', item ]), 'Set {', '}', 'Set {}', lines, indent, seen);
 }
 
 /**
@@ -414,21 +463,7 @@ export function serializeSet(set: Set<unknown>, lines: Array<string>, indent: st
  */
 
 export function serializeBuffer(arr: Buffer, lines: Array<string>, indent: string): void {
-    const values = Array.from(arr as unknown as Array<number>);
-    if (values.length === 0) {
-        lines.push('Buffer {}');
-
-        return;
-    }
-
-    lines.push('Buffer {');
-    for (let i = 0; i < values.length; i++) {
-        const val = values[i];
-        const comma = i === values.length - 1 ? '' : ',';
-
-        lines.push(`${ indent }${ val }${ comma }`);
-    }
-    lines.push('}');
+    serializeNumbers(arr, 'Buffer {', '}', 'Buffer {}', lines, indent);
 }
 
 /**
@@ -472,21 +507,7 @@ export function serializeBuffer(arr: Buffer, lines: Array<string>, indent: strin
 
 export function serializeTypedArray(arr: ArrayBufferView, lines: Array<string>, indent: string): void {
     const name = Object.prototype.toString.call(arr).slice(8, -1);
-    const values = Array.from(arr as unknown as Array<number>);
-    if (values.length === 0) {
-        lines.push(`${ name } []`);
-
-        return;
-    }
-
-    lines.push(`${ name } [`);
-    for (let i = 0; i < values.length; i++) {
-        const val = values[i];
-        const comma = i === values.length - 1 ? '' : ',';
-
-        lines.push(`${ indent }${ val }${ comma }`);
-    }
-    lines.push(']');
+    serializeNumbers(arr as unknown as ArrayLike<number>, `${ name } [`, ']', `${ name } []`, lines, indent);
 }
 
 /**
@@ -495,7 +516,7 @@ export function serializeTypedArray(arr: ArrayBufferView, lines: Array<string>, 
  * @param obj - The object to serialize
  * @param lines - Array of strings where the serialized representation will be added
  * @param indent - String used for indentation of nested structures
- * @param seen - Set of objects that have already been serialized (used to detect circular references)
+ * @param seen - The objects on the current path, which mark a circular reference
  * @returns void - Modifies the line's array in place
  *
  * @remarks
@@ -540,20 +561,8 @@ export function serializeTypedArray(arr: ArrayBufferView, lines: Array<string>, 
 
 export function serializeObject(obj: object, lines: Array<string>, indent: string, seen: WeakSet<object>): void {
     const name = obj.constructor && obj.constructor !== Object ? obj.constructor.name : 'Object';
-    const entries = Object.entries(obj);
-    if (entries.length === 0) {
-        lines.push(`${ name } {}`);
-
-        return;
-    }
-
-    lines.push(`${ name } {`);
-    entries.forEach(([ key, val ], i) => {
-        const subLines: Array<string> = [];
-        serializeValue(val, subLines, indent, seen);
-        appendLines(subLines, lines, `${ String(key) }: `, i === entries.length - 1, indent);
-    });
-    lines.push('}');
+    const entries = Object.entries(obj).map(([ key, value ]): [ string, unknown ] => [ `${ key }: `, value ]);
+    serializeEntries(entries, `${ name } {`, '}', `${ name } {}`, lines, indent, seen);
 }
 
 /**
@@ -562,7 +571,7 @@ export function serializeObject(obj: object, lines: Array<string>, indent: strin
  * @param value - The value to serialize (can be of any type)
  * @param lines - Array of strings where the serialized representation will be added
  * @param indent - String used for indentation of nested structures (defaults to a predefined indent value)
- * @param seen - Set of objects that have already been serialized (used to detect circular references)
+ * @param seen - The objects on the current path, which mark a circular reference
  * @returns void - Modifies the line's array in place
  *
  * @remarks
@@ -579,8 +588,9 @@ export function serializeObject(obj: object, lines: Array<string>, indent: strin
  *    - TypedArrays (Int8Array, Uint8Array, Float32Array, etc.)
  * 4. Falls back to object serialization for any other non-primitive values
  *
- * The function generates a clear, structured representation that maintains the
- * hierarchical relationships between nested objects and preserves type information.
+ * An object counts as circular only while it is on the current path.
+ * It leaves `seen` once its subtree is done,
+ * so an object that appears twice without a cycle is printed in full both times.
  *
  * @example
  * ```ts
@@ -615,45 +625,30 @@ export function serializeValue(value: unknown, lines: Array<string>, indent: str
         return;
     }
 
-    // Handle multi-line strings
     if (typeof value === 'string') {
-        const stringLines = value.split('\n');
-        lines.push('String "'); // opening quote line
-        for (const line of stringLines) {
-            lines.push(`${ indent }${ line }`);
-        }
-        lines.push('"'); // closing quote line
+        lines.push('String "');
+        for (const line of value.split('\n')) lines.push(`${ indent }${ line }`);
+        lines.push('"');
 
         return;
     }
 
-    if (typeof value === 'object' && value !== null) {
-        if (seen.has(<object> value)) {
-            lines.push('[Circular]');
-
-            return;
-        }
-
-        seen.add(<object> value);
-
-        if (value instanceof Map) {
-            serializeMap(value, lines, indent, seen);
-        } else if (Array.isArray(value)) {
-            serializeArray(value, lines, indent, seen);
-        } else if (value instanceof Set) {
-            serializeSet(value, lines, indent, seen);
-        } else if (value instanceof Buffer) {
-            serializeBuffer(value, lines, indent);
-        } else if (ArrayBuffer.isView(value) && !(value instanceof DataView)) {
-            serializeTypedArray(value, lines, indent);
-        } else {
-            serializeObject(value as object, lines, indent, seen);
-        }
+    const object = <object> value;
+    if (seen.has(object)) {
+        lines.push('[Circular]');
 
         return;
     }
 
-    serializeObject(value as object, lines, indent, seen);
+    seen.add(object);
+    if (object instanceof Map) serializeMap(object, lines, indent, seen);
+    else if (Array.isArray(object)) serializeArray(object, lines, indent, seen);
+    else if (object instanceof Set) serializeSet(object, lines, indent, seen);
+    else if (typeof Buffer !== 'undefined' && object instanceof Buffer) serializeBuffer(object, lines, indent);
+    else if (ArrayBuffer.isView(object) && !(object instanceof DataView)) serializeTypedArray(object, lines, indent);
+    else serializeObject(object, lines, indent, seen);
+
+    seen.delete(object);
 }
 
 /**
