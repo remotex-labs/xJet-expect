@@ -5,7 +5,7 @@ outline: deep
 # Getting Started
 
 **xJet-Expect** is the assertion library for the [xJet](https://github.com/remotex-labs/xJet) test runner. It
-provides a fluent, Jest-compatible matcher API - `xExpect(value).toBe(...)` - with deep equality, asymmetric
+provides a fluent, Jest-compatible matcher API - `expect(value).toBe(...)` - with deep equality, asymmetric
 matchers, mock introspection, and colorized failure diffs, all written in TypeScript.
 
 ## Installation
@@ -26,13 +26,13 @@ yarn add --dev @remotex-labs/xjet-expect
 
 :::
 
-xJet-Expect requires Node.js 20 or later.
+xJet-Expect requires Node.js 22 or later.
 
 ## Your first assertion
 
 ```ts
 test('two plus two', () => {
-    xExpect(2 + 2).toBe(4);
+    expect(2 + 2).toBe(4);
 });
 ```
 
@@ -41,22 +41,22 @@ would print a diff of the expected and received values and fail the test.
 
 ::: tip Globals provided by the runner
 Inside the xJet runner, `test`, `describe`, `expect`, and the `xJet` mock namespace are available globally - no
-imports needed. The global `expect` **is** `xExpect`, so the two are interchangeable. Import `xExpect` explicitly
-only when you use it outside a test file:
+imports needed. The global `expect` is the one this package exports. Import it explicitly only when you use it
+outside a test file:
 
 ```ts
-import { xExpect } from '@remotex-labs/xjet-expect';
+import { expect } from '@remotex-labs/xjet-expect';
 ```
 
 :::
 
 ## The assertion model
 
-Every assertion follows the same shape: wrap the value under test in `xExpect(...)`, then chain a *matcher* that
+Every assertion follows the same shape: wrap the value under test in `expect(...)`, then chain a *matcher* that
 states what you expect.
 
 ```ts
-xExpect(received).toEqual(expected);
+expect(received).toEqual(expected);
 //      ^actual    ^matcher ^expected
 ```
 
@@ -64,8 +64,8 @@ A *matcher* is the check itself (`toBe`, `toEqual`, `toContain`, ...). A *modifi
 adapt it - `.not` inverts it, and `.resolves` / `.rejects` unwrap a Promise first.
 
 ```ts
-xExpect(value).not.toBeNull();
-await xExpect(promise).resolves.toBe('ok');
+expect(value).not.toBeNull();
+await expect(promise).resolves.toBe('ok');
 ```
 
 ## Matchers by category
@@ -82,27 +82,42 @@ table and worked examples.
 | [Functions](/matchers/functions)      | Asserting that a call throws                      |
 | [Mocks & Spies](/matchers/mocks)      | Calls, arguments, and return values               |
 
-Two features cut across every category:
+Three features cut across every category:
 
 - [**Modifiers**](/guide/modifiers) - `.not`, `.resolves`, and `.rejects`.
-- [**Asymmetric matchers**](/guide/asymmetric) - match a *shape* (`xExpect.any()`, `xExpect.objectContaining()`)
+- [**Asymmetric matchers**](/guide/asymmetric) - match a *shape* (`expect.any()`, `expect.objectContaining()`)
   instead of an exact value.
+- [**Assertion count**](/guide/assertion-count) - `expect.assertions(n)` and `expect.hasAssertions()` fail a
+  test whose matchers never ran.
 
 ## Reading a failure
 
-When an assertion fails, xJet prints a diff. Lines marked `-` are what was **expected**; lines marked `+` are what
-was **received**.
+When an assertion fails, xJet prints the statement that failed and a diff. Lines marked `-` are what was
+**expected**, and lines marked `+` are what was **received**. In the terminal, expected values print in green and
+received values in red.
 
-```text
-Expected: 42
-Received: 41
+```ts
+expect(received).toEqual(expected) // deep equality
+
+@@ -1,4 +1,4 @@
 
   Object {
--   "count": 2,
-+   "count": 3,
-    "name": "test",
+    count: 2, // [!code --]
+    count: 3, // [!code ++]
+    name: "test"
   }
 ```
+
+::: info 🎨 Colors
+Failure messages are colored with [xAnsi](https://remotex-labs.github.io/xAnsi/) and follow `globalThis.NO_COLOR`,
+not the `NO_COLOR` environment variable. The xJet runner sets the global for you. When you use `expect` outside the
+runner, set it yourself to get plain text:
+
+```ts
+globalThis.NO_COLOR = process.env.NO_COLOR ? true : undefined;
+```
+
+:::
 
 ## Next steps
 

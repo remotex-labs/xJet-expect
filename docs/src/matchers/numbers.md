@@ -16,7 +16,7 @@ Checks that a number is approximately equal to the target, within a precision ex
 for floating-point arithmetic, where exact equality is unreliable.
 
 ```ts
-xExpect(value).toBeCloseTo(expected, precision?);
+expect(value).toBeCloseTo(expected, precision?);
 ```
 
 - `expected` - the target number to compare against.
@@ -24,14 +24,14 @@ xExpect(value).toBeCloseTo(expected, precision?);
 
 ```ts
 // Default precision (2 decimal places)
-xExpect(0.1 + 0.2).toBeCloseTo(0.3);
+expect(0.1 + 0.2).toBeCloseTo(0.3);
 
 // Custom precision
-xExpect(0.1234).toBeCloseTo(0.123, 3);
-xExpect(0.1234).not.toBeCloseTo(0.123, 4);
+expect(0.1234).toBeCloseTo(0.123, 3);
+expect(0.1234).not.toBeCloseTo(0.123, 4);
 
 // Negative numbers
-xExpect(-1.23).toBeCloseTo(-1.2, 1);
+expect(-1.23).toBeCloseTo(-1.2, 1);
 ```
 
 ::: info How the tolerance is computed
@@ -44,9 +44,9 @@ Higher precision means a tighter tolerance.
 Checks that the value is strictly greater than the expected value.
 
 ```ts
-xExpect(10).toBeGreaterThan(5);
-xExpect(5).not.toBeGreaterThan(5);
-xExpect(-1).toBeGreaterThan(-2);
+expect(10).toBeGreaterThan(5);
+expect(5).not.toBeGreaterThan(5);
+expect(-1).toBeGreaterThan(-2);
 ```
 
 ## toBeGreaterThanOrEqual
@@ -54,9 +54,9 @@ xExpect(-1).toBeGreaterThan(-2);
 Checks that the value is greater than or equal to the expected value.
 
 ```ts
-xExpect(10).toBeGreaterThanOrEqual(10);
-xExpect(10).toBeGreaterThanOrEqual(5);
-xExpect(5).not.toBeGreaterThanOrEqual(10);
+expect(10).toBeGreaterThanOrEqual(10);
+expect(10).toBeGreaterThanOrEqual(5);
+expect(5).not.toBeGreaterThanOrEqual(10);
 ```
 
 ## toBeLessThan
@@ -64,9 +64,9 @@ xExpect(5).not.toBeGreaterThanOrEqual(10);
 Checks that the value is strictly less than the expected value.
 
 ```ts
-xExpect(5).toBeLessThan(10);
-xExpect(5).not.toBeLessThan(5);
-xExpect(-2).toBeLessThan(-1);
+expect(5).toBeLessThan(10);
+expect(5).not.toBeLessThan(5);
+expect(-2).toBeLessThan(-1);
 ```
 
 ## toBeLessThanOrEqual
@@ -74,17 +74,17 @@ xExpect(-2).toBeLessThan(-1);
 Checks that the value is less than or equal to the expected value.
 
 ```ts
-xExpect(10).toBeLessThanOrEqual(10);
-xExpect(5).toBeLessThanOrEqual(10);
-xExpect(10).not.toBeLessThanOrEqual(5);
+expect(10).toBeLessThanOrEqual(10);
+expect(5).toBeLessThanOrEqual(10);
+expect(10).not.toBeLessThanOrEqual(5);
 ```
 
 ::: tip Bounding a range
 Combine the comparison matchers to assert a value falls within a range:
 
 ```ts
-xExpect(value).toBeGreaterThanOrEqual(0);
-xExpect(value).toBeLessThan(100);
+expect(value).toBeGreaterThanOrEqual(0);
+expect(value).toBeLessThan(100);
 ```
 
 :::
@@ -92,4 +92,4 @@ xExpect(value).toBeLessThan(100);
 ## See also
 
 - [Equality matchers](/matchers/equality) - `toBeNaN` and exact numeric equality
-- [Asymmetric matchers](/guide/asymmetric) - `xExpect.closeTo()` inside larger structures
+- [Asymmetric matchers](/guide/asymmetric) - `expect.closeTo()` inside larger structures

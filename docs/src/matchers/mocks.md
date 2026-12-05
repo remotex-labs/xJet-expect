@@ -12,12 +12,13 @@ and what it returned. Create a mock with `xJet.fn()` (provided globally by the r
 | `toHaveBeenNthCalledWith`  | Arguments on the n-th call         |
 | `toHaveReturned`           | At least one non-throwing return   |
 | `toHaveReturnedTimes`      | The number of non-throwing returns |
+| `toHaveReturnedWith`       | A return value on any call         |
 | `toHaveLastReturnedWith`   | The most recent return value       |
 | `toHaveNthReturnedWith`    | The n-th return value              |
 
 ::: tip Supports asymmetric matchers
 Every matcher here that takes arguments or return values accepts [asymmetric matchers](/guide/asymmetric), such as
-`xExpect.any()` and `xExpect.objectContaining()`.
+`expect.any()` and `expect.objectContaining()`.
 :::
 
 ## toHaveBeenCalled
@@ -27,10 +28,10 @@ Checks that the mock was called at least once.
 ```ts
 const mockFn = xJet.fn();
 mockFn();
-xExpect(mockFn).toHaveBeenCalled();
+expect(mockFn).toHaveBeenCalled();
 
 const unused = xJet.fn();
-xExpect(unused).not.toHaveBeenCalled();
+expect(unused).not.toHaveBeenCalled();
 ```
 
 ## toHaveBeenCalledTimes
@@ -43,8 +44,8 @@ mockFn();
 mockFn();
 mockFn();
 
-xExpect(mockFn).toHaveBeenCalledTimes(3);
-xExpect(mockFn).not.toHaveBeenCalledTimes(2);
+expect(mockFn).toHaveBeenCalledTimes(3);
+expect(mockFn).not.toHaveBeenCalledTimes(2);
 ```
 
 ## toHaveBeenCalledWith
@@ -55,19 +56,19 @@ Checks that the mock was called with the given arguments on at least one call.
 const mockFn = xJet.fn();
 
 mockFn('hello', 123);
-xExpect(mockFn).toHaveBeenCalledWith('hello', 123);
+expect(mockFn).toHaveBeenCalledWith('hello', 123);
 
 // Matched across multiple calls
 mockFn('first call');
 mockFn('second call');
-xExpect(mockFn).toHaveBeenCalledWith('first call');
-xExpect(mockFn).not.toHaveBeenCalledWith('never called');
+expect(mockFn).toHaveBeenCalledWith('first call');
+expect(mockFn).not.toHaveBeenCalledWith('never called');
 
 // With asymmetric matchers
 mockFn('hello world', { id: 123, data: [ 1, 2, 3 ] });
-xExpect(mockFn).toHaveBeenCalledWith(
-    xExpect.stringContaining('hello'),
-    xExpect.objectContaining({ id: 123 })
+expect(mockFn).toHaveBeenCalledWith(
+    expect.stringContaining('hello'),
+    expect.objectContaining({ id: 123 })
 );
 ```
 
@@ -81,13 +82,13 @@ const mockFn = xJet.fn();
 mockFn('first call');
 mockFn('last call');
 
-xExpect(mockFn).toHaveBeenLastCalledWith('last call');
-xExpect(mockFn).not.toHaveBeenLastCalledWith('first call');
+expect(mockFn).toHaveBeenLastCalledWith('last call');
+expect(mockFn).not.toHaveBeenLastCalledWith('first call');
 ```
 
 ## toHaveBeenNthCalledWith
 
-Checks the arguments of the `n`-th call. `n` is **1-based**.
+Checks the arguments of the `n`-th call. `n` is **1-based**, so `0` never matches a call.
 
 ```ts
 const mockFn = xJet.fn();
@@ -96,9 +97,9 @@ mockFn('first');
 mockFn('second');
 mockFn('third');
 
-xExpect(mockFn).toHaveBeenNthCalledWith(1, 'first');
-xExpect(mockFn).toHaveBeenNthCalledWith(2, 'second');
-xExpect(mockFn).not.toHaveBeenNthCalledWith(2, 'first');
+expect(mockFn).toHaveBeenNthCalledWith(1, 'first');
+expect(mockFn).toHaveBeenNthCalledWith(2, 'second');
+expect(mockFn).not.toHaveBeenNthCalledWith(2, 'first');
 ```
 
 ## toHaveReturned
@@ -108,11 +109,11 @@ Checks that the mock returned normally (without throwing) at least once.
 ```ts
 const success = xJet.fn(() => true);
 success();
-xExpect(success).toHaveReturned();
+expect(success).toHaveReturned();
 
 const fail = xJet.fn(() => { throw new Error('Failed'); });
 try { fail(); } catch { /* ignore */ }
-xExpect(fail).not.toHaveReturned();
+expect(fail).not.toHaveReturned();
 ```
 
 ## toHaveReturnedTimes
@@ -130,12 +131,28 @@ mixed(1);
 try { mixed(-1); } catch { /* ignore */ }
 mixed(2);
 
-xExpect(mixed).toHaveReturnedTimes(2); // only the successful returns
+expect(mixed).toHaveReturnedTimes(2); // only the successful returns
+```
+
+## toHaveReturnedWith
+
+Passes when **any** call returned the expected value. A call that threw never matches.
+
+```ts
+const double = xJet.fn((n: number) => n * 2);
+
+double(1);
+double(2);
+
+expect(double).toHaveReturnedWith(4);
+expect(double).not.toHaveReturnedWith(6);
+expect(double).toHaveReturnedWith(expect.any(Number));
 ```
 
 ## toHaveLastReturnedWith
 
-Checks the **most recent** return value.
+Checks the result of the **most recent** call. When that call threw, the matcher fails even if an earlier call
+returned the expected value.
 
 ```ts
 const mockFn = xJet.fn()
@@ -145,13 +162,14 @@ const mockFn = xJet.fn()
 mockFn(); // 'first'
 mockFn(); // 'default'
 
-xExpect(mockFn).toHaveLastReturnedWith('default');
-xExpect(mockFn).not.toHaveLastReturnedWith('first');
+expect(mockFn).toHaveLastReturnedWith('default');
+expect(mockFn).not.toHaveLastReturnedWith('first');
 ```
 
 ## toHaveNthReturnedWith
 
-Checks the return value of the `n`-th call. `n` is **1-based**.
+Checks the return value of the `n`-th call. `n` is **1-based** and counts every call, including the ones that
+threw, so it always points at the same call as `toHaveBeenNthCalledWith`.
 
 ```ts
 const mockFn = xJet.fn()
@@ -161,14 +179,19 @@ const mockFn = xJet.fn()
 mockFn();
 mockFn();
 
-xExpect(mockFn).toHaveNthReturnedWith(1, 'first');
-xExpect(mockFn).toHaveNthReturnedWith(2, 'second');
+expect(mockFn).toHaveNthReturnedWith(1, 'first');
+expect(mockFn).toHaveNthReturnedWith(2, 'second');
 
 // With asymmetric matchers
 const complex = xJet.fn().mockReturnValueOnce({ type: 'user', data: { id: 1 } });
 complex();
-xExpect(complex).toHaveNthReturnedWith(1, xExpect.objectContaining({ type: 'user' }));
+expect(complex).toHaveNthReturnedWith(1, expect.objectContaining({ type: 'user' }));
 ```
+
+::: warning ⚠️ Changed in v3.0.0
+Before v3.0.0, `n` skipped the calls that threw and `toHaveLastReturnedWith` read the last successful return.
+Both now follow the call order, as Jest does.
+:::
 
 ## Common patterns
 
@@ -179,7 +202,7 @@ test('callback is invoked with the correct arguments', () => {
     const input = { value: '', setValue(v: string) { this.value = v; onChange(v); } };
     input.setValue('hello');
 
-    xExpect(onChange).toHaveBeenCalledWith('hello');
+    expect(onChange).toHaveBeenCalledWith('hello');
 });
 
 test('operations run in the correct order', () => {
@@ -189,9 +212,9 @@ test('operations run in the correct order', () => {
     logger('Processing');
     logger('Completed');
 
-    xExpect(logger).toHaveBeenNthCalledWith(1, 'Starting');
-    xExpect(logger).toHaveBeenNthCalledWith(3, 'Completed');
-    xExpect(logger).toHaveBeenCalledTimes(3);
+    expect(logger).toHaveBeenNthCalledWith(1, 'Starting');
+    expect(logger).toHaveBeenNthCalledWith(3, 'Completed');
+    expect(logger).toHaveBeenCalledTimes(3);
 });
 ```
 
