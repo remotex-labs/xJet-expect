@@ -9,10 +9,10 @@ import type { MockStateInterface } from '@matchers/interfaces/mock-matcher.inter
  * Imports
  */
 
+import { xterm } from '@remotex-labs/xansi';
 import { xJetTypeError } from '@errors/type.error';
 import { diffArgs } from '@diff/components/diff.component';
 import { serialize } from '@components/serialize.component';
-import { EXPECTED, RECEIVED } from '@components/color.component';
 
 /**
  * Ensures that the received value is an `xJet` mock or spy function.
@@ -39,7 +39,7 @@ export function ensureMock(this: MatcherService<MockStateInterface>, expectedLab
         throw new xJetTypeError({
             expectedLabels,
             assertionChain: this.assertionChain,
-            message: `${ RECEIVED('Received') } value must be a mock or spy function`,
+            message: `${ xterm.lightCoral('Received') } value must be a mock or spy function`,
             received: { value: this.received }
         });
     }
@@ -48,7 +48,7 @@ export function ensureMock(this: MatcherService<MockStateInterface>, expectedLab
 /**
  * Serializes an array of call arguments into a single formatted string.
  *
- * Each argument is serialized, trimmed of enclosing brackets, and highlighted using {@link EXPECTED}.
+ * Each argument is serialized, trimmed of enclosing brackets, and highlighted using `xterm.oliveGreen`.
  * Commas inside individual arguments are removed to avoid conflicts with the joining commas.
  *
  * @param args - The array of arguments to serialize.
@@ -56,7 +56,7 @@ export function ensureMock(this: MatcherService<MockStateInterface>, expectedLab
  *
  * @remarks
  * - Removes any commas inside individual arguments to prevent confusion when joining.
- * - Uses {@link EXPECTED} to colorize each argument consistently.
+ * - Uses `xterm.oliveGreen` to colorize each argument consistently.
  *
  * @example
  * ```ts
@@ -82,7 +82,7 @@ export function serializeCallArgs(args: Array<unknown>): string {
     const serialized = serialize(args, '').slice(1, -1);
 
     return serialized.map((arg) => {
-        return EXPECTED(arg.replace(',', ''));
+        return xterm.oliveGreen(arg.endsWith(',') ? arg.slice(0, -1) : arg);
     }).join(', ');
 }
 
@@ -118,7 +118,6 @@ export function serializeList(
 ): string {
     if (!items?.length) return '';
 
-
     let start = 0;
     let highlightIndex = -1;
     const total = items.length;
@@ -152,7 +151,6 @@ export function serializeList(
 
     return result.join('\n');
 }
-
 
 /**
  * Serializes a list of highlighted calls with diffs against the expected values.

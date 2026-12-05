@@ -10,11 +10,12 @@ import type { HandleDiffFailureInterface, HandleFailureInterface } from './inter
  * Imports
  */
 
+import { xterm } from '@remotex-labs/xansi';
+import { DIM } from '@components/color.component';
 import { xJetTypeError } from '@errors/type.error';
 import { xJetExpectError } from '@errors/expect.error';
 import { diffComponent, getType } from '@diff/diff.module';
 import { serialize } from '@components/serialize.component';
-import { DIM, EXPECTED, RECEIVED } from '@components/color.component';
 
 /**
  * Ensures that a given value matches one of the specified types.
@@ -44,7 +45,7 @@ export function ensureType(this: MatcherService, value: unknown, types: Array<st
         throw new xJetTypeError({
             expectedLabels,
             assertionChain: this.assertionChain,
-            message: `${ (label === 'Received' ? RECEIVED : EXPECTED)(label) } value must be a ${ types.join(' or ') }`,
+            message: `${ (label === 'Received' ? xterm.lightCoral : xterm.oliveGreen)(label) } value must be a ${ types.join(' or ') }`,
             [label === 'Expected' ? 'expected' : 'received']: { value, type }
         });
     }
@@ -77,7 +78,7 @@ export function ensureNotNullish(this: MatcherService, value: unknown, label: 'E
         throw new xJetTypeError({
             expectedLabels,
             assertionChain: this.assertionChain,
-            message: `${ (label === 'Received' ? RECEIVED : EXPECTED)(label) } value must not be null nor undefined`,
+            message: `${ (label === 'Received' ? xterm.lightCoral : xterm.oliveGreen)(label) } value must not be null nor undefined`,
             [label === 'Expected' ? 'expected' : 'received']: { value }
         });
     }
@@ -127,7 +128,7 @@ export function handleFailure(this: MatcherService, options: HandleFailureInterf
     const info: Array<string> = [];
     const assertion: AssertionResultInterface = {
         pass,
-        name: this.macherName,
+        name: this.matcherName,
         received: this.received,
         expected: options.expected
     };
@@ -165,7 +166,7 @@ export function handleDiffFailure(this: MatcherService, options: HandleDiffFailu
     handleFailure.call(this, {
         ...options,
         handleNot(this: MatcherService, info: Array<string>): void {
-            info.push(`Expected: not ${ EXPECTED(serializeOneLine(this.received)) }`);
+            info.push(`Expected: not ${ xterm.oliveGreen(serializeOneLine(this.received)) }`);
         },
         handleInfo(this: MatcherService, info: Array<string>) {
             if (options.note) info.push(DIM(options.note), '');
@@ -195,12 +196,12 @@ export function handleComparisonFailure(this: MatcherService, options: HandleFai
     handleFailure.call(this, {
         ...options,
         handleNot(this: MatcherService, info: Array<string>): void {
-            info.push(`Expected: not ${ operator } ${ EXPECTED(serializeOneLine(options.expected)) }`);
-            info.push(`Received:     ${ space } ${ RECEIVED(serializeOneLine(this.received)) }`);
+            info.push(`Expected: not ${ operator } ${ xterm.oliveGreen(serializeOneLine(options.expected)) }`);
+            info.push(`Received:     ${ space } ${ xterm.lightCoral(serializeOneLine(this.received)) }`);
         },
         handleInfo(this: MatcherService, info: Array<string>): void {
-            info.push(`Expected: ${ operator } ${ EXPECTED(serializeOneLine(options.expected)) }`);
-            info.push(`Received: ${ space } ${ RECEIVED(serializeOneLine(this.received)) }`);
+            info.push(`Expected: ${ operator } ${ xterm.oliveGreen(serializeOneLine(options.expected)) }`);
+            info.push(`Received: ${ space } ${ xterm.lightCoral(serializeOneLine(this.received)) }`);
         }
     });
 }
