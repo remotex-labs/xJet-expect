@@ -57,7 +57,7 @@ export type FunctionLikeType<Return = unknown, Args extends Array<unknown> = [],
  * Includes built-in JavaScript constructor types as alternatives.
  *
  * @template T - The type of object, which will be constructed, defaults to object
- * @since 1.0.0
+ * @since 2.1.1
  */
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
