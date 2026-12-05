@@ -13,7 +13,22 @@ import { xJetExpectError } from '@errors/expect.error';
 import { toHaveLength, toMatch } from '@matchers/string.matcher';
 
 /**
- * CreateMatcherService
+ * Helpers
+ */
+
+/**
+ * Builds the minimal matcher service that the string matchers read.
+ *
+ * @param received - The value under test
+ * @param notModifier - Whether the matcher runs under `.not`
+ * @param assertionChain - The chain that the failure statement prints
+ * @returns An object with only the fields that a matcher reads
+ *
+ * @remarks
+ * A test calls the matcher directly through `call` with this object as `this`,
+ * so it checks the matcher without going through `expect`.
+ *
+ * @since 1.0.0
  */
 
 function createMatcherService(received: unknown, notModifier = false, assertionChain: Array<string> = [ 'test' ]): MatcherService<string> {
@@ -96,5 +111,35 @@ describe('toMatch', () => {
         const ms = createMatcherService('Hello World', true);
         expect(() => toMatch.call(ms, 'Earth')).not.toThrow();
         expect(() => toMatch.call(ms, 'World')).toThrow(xJetExpectError);
+    });
+});
+
+describe('the toMatch message under not', () => {
+    test('should name the pattern as expected and the string as received', () => {
+        const error = (() => {
+            try {
+                toMatch.call(createMatcherService('hello', true), /ell/);
+            } catch (thrown) {
+                return <Error> thrown;
+            }
+
+            throw new Error('Expected to throw');
+        })();
+
+        expect(error.message).toMatch(/Expected pattern: not .*\/ell\//);
+        expect(error.message).toMatch(/Received string: .*"hello"/);
+    });
+});
+
+describe('the received values that toHaveLength accepts', () => {
+    test('should read the length of a typed array', () => {
+        expect(() => toHaveLength.call(createMatcherService(<any> new Uint8Array(2)), 2)).not.toThrow();
+    });
+
+    test.each(
+        { value: null },
+        { value: undefined }
+    )('should report $value as a matcher error instead of crashing', ({ value }: any) => {
+        expect(() => toHaveLength.call(createMatcherService(value), 0)).toThrow(xJetTypeError);
     });
 });

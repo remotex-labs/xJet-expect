@@ -9,12 +9,26 @@ import type { MatcherService } from '@services/matcher.service';
  */
 
 import { xJetTypeError } from '@errors/type.error';
-import { xExpect } from '@components/expect.component';
 import { xJetExpectError } from '@errors/expect.error';
+import { expect as xExpect } from '@components/expect.component';
 import { toBeInstanceOf, toContain, toContainEqual, toHaveProperty, toMatchObject } from './object.matcher';
 
 /**
- * CreateMatcherService
+ * Helpers
+ */
+
+/**
+ * Builds the minimal matcher service that the object matchers read.
+ *
+ * @param received - The value under test
+ * @param notModifier - Whether the matcher runs under `.not`
+ * @returns An object with only the fields that a matcher reads
+ *
+ * @remarks
+ * A test calls the matcher directly through `call` with this object as `this`,
+ * so it checks the matcher without going through `expect`.
+ *
+ * @since 1.0.0
  */
 
 function createMatcherService(received: unknown, notModifier = false): MatcherService<any> {
@@ -224,7 +238,7 @@ describe('toMatchObject', () => {
 
     test('throws xJetTypeError if expected is not an object', () => {
         const ms = createMatcherService({ a: 1 });
-        expect(() => toMatchObject.call(ms, null as any)).toThrow(xJetExpectError);
+        expect(() => toMatchObject.call(ms, null as any)).toThrow(xJetTypeError);
     });
 
     test('not modifier inverts passing condition', () => {
@@ -236,5 +250,62 @@ describe('toMatchObject', () => {
     test('ignores extra keys in received', () => {
         const ms = createMatcherService({ a: 1, b: 2, extra: 123 });
         expect(() => toMatchObject.call(ms, { a: 1, b: 2 })).not.toThrow();
+    });
+});
+
+describe('the failure messages of the object matchers', () => {
+    test('should print the received string in a toContain failure', () => {
+        expect(() => xExpect('hello').toContain('xyz')).toThrow(/Received string:\s+.*"hello"/);
+    });
+
+    test('should print the received array in a toContain failure', () => {
+        expect(() => xExpect([ 1, 2 ]).toContain(3)).toThrow(/Received array: .*\[ 1, 2 \]/);
+    });
+
+    test.each(
+        { value: 0 },
+        { value: '' },
+        { value: false }
+    )('should check and print the falsy expected value $value in toHaveProperty', ({ value }: any) => {
+        expect(() => xExpect({ a: value }).toHaveProperty('a', value)).not.toThrow();
+        expect(() => xExpect({ a: 'other' }).toHaveProperty('a', value)).toThrow(/Expected value:/);
+    });
+
+    test('should check an explicit undefined value in toHaveProperty', () => {
+        expect(() => xExpect({ a: undefined }).toHaveProperty('a', undefined)).not.toThrow();
+        expect(() => xExpect({ a: 1 }).toHaveProperty('a', undefined)).toThrow(xJetExpectError);
+    });
+
+    test('should label the argument of toBeInstanceOf as the expected value', () => {
+        expect(() => xExpect({}).toBeInstanceOf(<any> 'Date')).toThrow(/Expected.* value must be a function/);
+    });
+});
+
+describe('the received values that the object matchers accept', () => {
+    test('should search a Set, a typed array, and a Buffer with toContain', () => {
+        expect(() => xExpect(new Set([ 1, 2 ])).toContain(2)).not.toThrow();
+        expect(() => xExpect(new Uint8Array([ 1, 2 ])).toContain(2)).not.toThrow();
+        expect(() => xExpect(Buffer.from([ 1, 2 ])).toContain(3)).toThrow(xJetExpectError);
+    });
+
+    test('should search a Set with toContainEqual', () => {
+        expect(() => xExpect(new Set([{ a: 1 }])).toContainEqual({ a: 1 })).not.toThrow();
+    });
+
+    test('should reject a value that is neither a string nor iterable', () => {
+        expect(() => xExpect(5).toContain(5)).toThrow(xJetTypeError);
+    });
+
+    test('should find a property on a primitive and on the prototype chain', () => {
+        expect(() => xExpect('').toHaveProperty('length', 0)).not.toThrow();
+        expect(() => xExpect(new Uint8Array(2)).toHaveProperty('length', 2)).not.toThrow();
+        expect(() => xExpect({}).toHaveProperty('toString')).not.toThrow();
+        expect(() => xExpect({ a: 0 }).toHaveProperty('a.b')).toThrow(xJetExpectError);
+    });
+
+    test('should treat the expected object of toMatchObject as a list of required keys', () => {
+        expect(() => xExpect(/re/).toMatchObject({})).not.toThrow();
+        expect(() => xExpect([ 1, 2 ]).toMatchObject([ 1 ])).toThrow(xJetExpectError);
+        expect(() => xExpect({ a: 1 }).toMatchObject(<any> null)).toThrow(xJetTypeError);
     });
 });

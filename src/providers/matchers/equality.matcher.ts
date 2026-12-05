@@ -8,8 +8,8 @@ import type { MatcherService } from '@services/matcher.service';
  * Imports
  */
 
-import { EXPECTED, RECEIVED } from '@components/color.component';
-import { equals, isAsymmetric } from '@components/object.component';
+import { xterm } from '@remotex-labs/xansi';
+import { equals, isAsymmetric, strictEquals } from '@components/object.component';
 import { handleDiffFailure, handleFailure, serializeOneLine } from '@handlers/matchers.handler';
 
 /**
@@ -29,8 +29,8 @@ import { handleDiffFailure, handleFailure, serializeOneLine } from '@handlers/ma
  *
  * @example
  * ```ts
- * xExpect(['hello']).toBe(['hello']); // Fails because arrays differ by reference
- * xExpect(['hello']).toBe(xExpect.arrayContaining(['hello'])); // Passes with asymmetric matcher
+ * expect(['hello']).toBe(['hello']); // Fails because arrays differ by reference
+ * expect(['hello']).toBe(expect.arrayContaining(['hello'])); // Passes with asymmetric matcher
  * ```
  *
  * @since 1.0.0
@@ -66,8 +66,8 @@ export function toBe(this: MatcherService, expected: unknown): void {
  *
  * @example
  * ```ts
- * xExpect({ a: 1 }).toEqual({ a: 1 }); // Passes with deep equality
- * xExpect({ a: 1 }).toEqual(xExpect.objectContaining({ a: 1 })); // Passes with asymmetric matcher
+ * expect({ a: 1 }).toEqual({ a: 1 }); // Passes with deep equality
+ * expect({ a: 1 }).toEqual(expect.objectContaining({ a: 1 })); // Passes with asymmetric matcher
  * ```
  *
  * @since 1.0.0
@@ -84,6 +84,47 @@ export function toEqual(this: MatcherService, expected: unknown): void {
 }
 
 /**
+ * Checks that the received value deeply equals the expected value and shares its types at every level.
+ *
+ * @param expected - The expected value or asymmetric matcher
+ *
+ * @remarks
+ * Applies the rules of `toEqual` through {@link strictEquals}, and also requires that:
+ * - Every nested object shares the prototype of its counterpart, so a class instance never equals a plain object.
+ * - Both sides hold the same keys, so an `undefined` property never equals a missing one.
+ * - Arrays have holes at the same indexes.
+ *
+ * Reach for it when the type of a value is part of the contract, such as the class of a parsed result.
+ * When the check fails but `toEqual` would pass, the message says so.
+ *
+ * @example
+ * ```ts
+ * class Point { x = 1; }
+ *
+ * expect(new Point()).toEqual({ x: 1 });       // passes
+ * expect(new Point()).toStrictEqual({ x: 1 }); // fails, the prototypes differ
+ * ```
+ *
+ * @since 3.0.0
+ */
+
+export function toStrictEqual(this: MatcherService, expected: unknown): void {
+    const pass = strictEquals(this.received, expected);
+    const note =
+        !pass && equals(this.received, expected)
+            ? 'The values are deeply equal, but their types or array holes differ'
+            : undefined;
+
+    handleDiffFailure.call(this, {
+        note,
+        pass,
+        expected,
+        comment: 'deep equality with type checking',
+        expectedLabels: [ 'expected' ]
+    });
+}
+
+/**
  * Checks if the received value is exactly null.
  *
  * @remarks
@@ -91,8 +132,8 @@ export function toEqual(this: MatcherService, expected: unknown): void {
  *
  * @example
  * ```ts
- * xExpect(null).toBeNull(); // Passes
- * xExpect(undefined).toBeNull(); // Fails
+ * expect(null).toBeNull(); // Passes
+ * expect(undefined).toBeNull(); // Fails
  * ```
  *
  * @since 1.0.0
@@ -114,8 +155,8 @@ export function toBeNull(this: MatcherService): void {
  *
  * @example
  * ```ts
- * xExpect(undefined).toBeUndefined(); // Passes
- * xExpect(null).toBeUndefined(); // Fails
+ * expect(undefined).toBeUndefined(); // Passes
+ * expect(null).toBeUndefined(); // Fails
  * ```
  *
  * @since 1.0.0
@@ -138,9 +179,9 @@ export function toBeUndefined(this: MatcherService): void {
  *
  * @example
  * ```ts
- * xExpect(NaN).toBeNaN(); // Passes
- * xExpect(0 / 0).toBeNaN(); // Passes
- * xExpect(1).toBeNaN(); // Fails
+ * expect(NaN).toBeNaN(); // Passes
+ * expect(0 / 0).toBeNaN(); // Passes
+ * expect(1).toBeNaN(); // Fails
  * ```
  *
  * @since 1.0.0
@@ -162,9 +203,9 @@ export function toBeNaN(this: MatcherService): void {
  *
  * @example
  * ```ts
- * xExpect(1).toBeTruthy(); // Passes
- * xExpect('non-empty string').toBeTruthy(); // Passes
- * xExpect(false).toBeTruthy(); // Fails
+ * expect(1).toBeTruthy(); // Passes
+ * expect('non-empty string').toBeTruthy(); // Passes
+ * expect(false).toBeTruthy(); // Fails
  * ```
  *
  * @since 1.0.0
@@ -186,9 +227,9 @@ export function toBeTruthy(this: MatcherService): void {
  *
  * @example
  * ```ts
- * xExpect(0).toBeFalsy(); // Passes
- * xExpect('').toBeFalsy(); // Passes
- * xExpect(true).toBeFalsy(); // Fails
+ * expect(0).toBeFalsy(); // Passes
+ * expect('').toBeFalsy(); // Passes
+ * expect(true).toBeFalsy(); // Fails
  * ```
  *
  * @since 1.0.0
@@ -202,7 +243,6 @@ export function toBeFalsy(this: MatcherService): void {
     });
 }
 
-
 /**
  * Checks if the received value is defined (not undefined).
  *
@@ -212,8 +252,8 @@ export function toBeFalsy(this: MatcherService): void {
  *
  * @example
  * ```ts
- * xExpect('value').toBeDefined(); // Passes
- * xExpect(undefined).toBeDefined(); // Fails
+ * expect('value').toBeDefined(); // Passes
+ * expect(undefined).toBeDefined(); // Fails
  * ```
  *
  * @since 1.0.0
@@ -225,10 +265,10 @@ export function toBeDefined(this: MatcherService): void {
         pass,
         expected: undefined,
         handleNot(this: MatcherService, info: Array<string>): void {
-            info.push(`Expected: ${ EXPECTED(serializeOneLine(undefined)) }`);
+            info.push(`Expected: ${ xterm.oliveGreen(serializeOneLine(undefined)) }`);
         },
         handleInfo(this: MatcherService, info: Array<string>): void {
-            info.push(`Received: ${ RECEIVED(serializeOneLine(this.received)) }`);
+            info.push(`Received: ${ xterm.lightCoral(serializeOneLine(this.received)) }`);
         }
     });
 }

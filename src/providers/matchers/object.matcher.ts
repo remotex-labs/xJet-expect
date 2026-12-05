@@ -9,13 +9,54 @@ import type { ConstructorType, FunctionType } from '@interfaces/functions.interf
  * Imports
  */
 
+import { xterm } from '@remotex-labs/xansi';
 import { xJetTypeError } from '@errors/type.error';
 import { equals } from '@components/object.component';
+import { DIM, MARK } from '@components/color.component';
 import { getType } from '@diff/components/diff.component';
 import { serialize } from '@components/serialize.component';
 import { handleFailure, serializeOneLine } from '@handlers/matchers.handler';
-import { DIM, EXPECTED, INVERSE, MARK, RECEIVED } from '@components/color.component';
 import { ensureNotNullish, ensureType, handleDiffFailure } from '@handlers/matchers.handler';
+
+/**
+ * Ensures that the received value is a string or an iterable.
+ *
+ * @param expectedLabels - The argument labels for the failure statement
+ *
+ * @throws xJetTypeError - When the received value is neither a string nor iterable
+ *
+ * @remarks
+ * `toContain` and `toContainEqual` search any iterable, such as an array, a `Set`, a typed array, or a `Buffer`,
+ * as Jest does.
+ *
+ * @since 3.0.0
+ */
+
+function ensureIterable(this: MatcherService, expectedLabels: Array<string>): void {
+    const received = this.received as { [Symbol.iterator]?: unknown } | null | undefined;
+    if (typeof received === 'string' || (received != null && typeof received[Symbol.iterator] === 'function')) return;
+
+    ensureType.call(this, received, [ 'string', 'iterable' ], 'Received', expectedLabels);
+}
+
+/**
+ * Checks whether a value has a property, on itself or on its prototype chain.
+ *
+ * @param value - The value to read, which may be a primitive
+ * @param key - The property name
+ * @returns `true` when the value or one of its prototypes owns the key
+ *
+ * @remarks
+ * A primitive reads through its wrapper object, so `''` has a `length`,
+ * and an inherited property counts, so a typed array has a `length` and a plain object has `toString`, as in Jest.
+ * `null` and `undefined` have no properties.
+ *
+ * @since 3.0.0
+ */
+
+function hasProperty(value: unknown, key: string): boolean {
+    return value != null && key in Object(value);
+}
 
 /**
  * Asserts that the received object contains the specified property path,
@@ -27,13 +68,14 @@ import { ensureNotNullish, ensureType, handleDiffFailure } from '@handlers/match
  * @throws xJetTypeError - Throws if the received value is null/undefined, or if path is not string/array.
  *
  * @remarks
- * This matcher supports nested properties using dot notation.
- * If the `expectedValue` is provided, it also checks strict equality (Object.is) at the property path.
+ * This matcher supports nested properties using dot notation or an array of keys.
+ * When the call passes `expectedValue` at all, the value at the path must deeply equal it.
+ * That includes a falsy value such as `0` and an explicit `undefined`.
  *
  * @example
  * ```ts
- * xExpect({ a: { b: 42 } }).toHaveProperty('a.b', 42); // Passes
- * xExpect({ a: {} }).toHaveProperty(['a', 'b']); // Fails
+ * expect({ a: { b: 42 } }).toHaveProperty('a.b', 42); // Passes
+ * expect({ a: {} }).toHaveProperty(['a', 'b']); // Fails
  * ```
  *
  * @since 1.0.0
@@ -50,7 +92,7 @@ export function toHaveProperty(this: MatcherService<object>, path: string | Arra
     const pathArray = typeof path === 'string' ? path.split('.').filter(Boolean) : path;
 
     for (const segment of pathArray) {
-        if (!current || !Object.hasOwn(current, segment)) {
+        if (!hasProperty(current, String(segment))) {
             pass = false;
             break;
         }
@@ -59,32 +101,32 @@ export function toHaveProperty(this: MatcherService<object>, path: string | Arra
         current = current[segment as keyof object];
     }
 
-    if (pass && expectedValue !== undefined)
-        pass = equals(current, expectedValue);
+    const hasValue = arguments.length > 1;
+    if (pass && hasValue) pass = equals(current, expectedValue);
 
     handleFailure.call(this, {
         pass,
         expectedLabels,
         handleNot(info) {
-            info.push(`Expected: not ${ EXPECTED(serializeOneLine(pathArray)) }\n`);
+            info.push(`Expected: not ${ xterm.oliveGreen(serializeOneLine(pathArray)) }\n`);
 
-            if (expectedValue) {
-                info.push(`Expected value: ${ EXPECTED(serializeOneLine(expectedValue)) }`);
+            if (hasValue) {
+                info.push(`Expected value: ${ xterm.oliveGreen(serializeOneLine(expectedValue)) }`);
             } else {
-                info.push(`Received value:     ${ RECEIVED(serializeOneLine(current)) }`);
+                info.push(`Received value:     ${ xterm.lightCoral(serializeOneLine(current)) }`);
             }
         },
         handleInfo(info) {
-            info.push(`Expected path: ${ EXPECTED(serializeOneLine(pathArray)) }`);
-            if (!Object.is(pathFound.join(''), pathArray.join('')))
-                info.push(`Received path: ${ RECEIVED(serializeOneLine(pathFound)) }`);
+            info.push(`Expected path: ${ xterm.oliveGreen(serializeOneLine(pathArray)) }`);
+            if (pathFound.length !== pathArray.length)
+                info.push(`Received path: ${ xterm.lightCoral(serializeOneLine(pathFound)) }`);
 
             info.push('');
-            if (expectedValue) {
-                info.push(`Expected value: ${ EXPECTED(serializeOneLine(expectedValue)) }`);
+            if (hasValue) {
+                info.push(`Expected value: ${ xterm.oliveGreen(serializeOneLine(expectedValue)) }`);
             }
 
-            info.push(`Received value: ${ RECEIVED(serializeOneLine(current)) }`);
+            info.push(`Received value: ${ xterm.lightCoral(serializeOneLine(current)) }`);
         }
     });
 }
@@ -102,8 +144,8 @@ export function toHaveProperty(this: MatcherService<object>, path: string | Arra
  *
  * @example
  * ```ts
- * xExpect(new Date()).toBeInstanceOf(Date); // Passes
- * xExpect({}).toBeInstanceOf(Array); // Fails
+ * expect(new Date()).toBeInstanceOf(Date); // Passes
+ * expect({}).toBeInstanceOf(Array); // Fails
  * ```
  *
  * @since 1.0.0
@@ -111,7 +153,7 @@ export function toHaveProperty(this: MatcherService<object>, path: string | Arra
 
 export function toBeInstanceOf(this: MatcherService, instance: FunctionType | ConstructorType): void {
     const expectedLabels = [ 'expected' ];
-    ensureType.call(this, instance, [ 'function' ], 'Received', expectedLabels);
+    ensureType.call(this, instance, [ 'function' ], 'Expected', expectedLabels);
 
     const received = this.received;
     const pass = received instanceof instance;
@@ -120,16 +162,16 @@ export function toBeInstanceOf(this: MatcherService, instance: FunctionType | Co
         pass,
         expectedLabels,
         handleNot(info) {
-            info.push(`Expected constructor: not ${ EXPECTED(instance.name) }\n`);
+            info.push(`Expected constructor: not ${ xterm.oliveGreen(instance.name) }\n`);
         },
         handleInfo(info) {
-            info.push(`Expected constructor: ${ EXPECTED(instance.name) }`);
+            info.push(`Expected constructor: ${ xterm.oliveGreen(instance.name) }`);
 
             if (received !== null && typeof received === 'object' && Object.getPrototypeOf(received) !== null && 'constructor' in received) {
-                info.push(`Received constructor: ${ RECEIVED((received as object).constructor.name) }`);
+                info.push(`Received constructor: ${ xterm.lightCoral((received as object).constructor.name) }`);
             } else {
                 info.push('\nReceived value has no prototype');
-                info.push(`Received value: ${ RECEIVED(serializeOneLine(received)) }`);
+                info.push(`Received value: ${ xterm.lightCoral(serializeOneLine(received)) }`);
             }
         }
     });
@@ -150,16 +192,16 @@ export function toBeInstanceOf(this: MatcherService, instance: FunctionType | Co
  *
  * @example
  * ```ts
- * xExpect([1, 2, 3]).toContain(2); // Passes
- * xExpect('hello world').toContain('world'); // Passes
+ * expect([1, 2, 3]).toContain(2); // Passes
+ * expect('hello world').toContain('world'); // Passes
  * ```
  *
- * @since 1.0.0
+ * @since 3.0.0
  */
 
-export function toContain(this: MatcherService<Array<unknown> | string>, expected: unknown): void {
+export function toContain(this: MatcherService<Iterable<unknown> | string>, expected: unknown): void {
     const expectedLabels = [ 'expected' ];
-    ensureType.call(this, this.received, [ 'string', 'Array' ], 'Received', expectedLabels);
+    ensureIterable.call(this, expectedLabels);
 
     const received = this.received;
     const receivedType = getType(received);
@@ -167,14 +209,14 @@ export function toContain(this: MatcherService<Array<unknown> | string>, expecte
     if (typeof received === 'string' && typeof expected !== 'string') {
         throw new xJetTypeError({
             expectedLabels,
-            message: `${ EXPECTED('expected') } value must be a string if ${ RECEIVED('received') } value is a string`,
+            message: `${ xterm.oliveGreen('expected') } value must be a string if ${ xterm.lightCoral('received') } value is a string`,
             expected: { value: expected, type: getType(expected) },
             received: { value: received, type: receivedType },
             assertionChain: this.assertionChain
         });
     }
 
-    const index = received.indexOf(<string> expected);
+    const index = typeof received === 'string' ? received.indexOf(<string> expected) : Array.from(received).indexOf(expected);
     const pass = index !== -1;
 
     handleFailure.call(this, {
@@ -183,21 +225,21 @@ export function toContain(this: MatcherService<Array<unknown> | string>, expecte
         comment: 'indexOf',
         handleNot(info) {
             if (receivedType === 'string') {
-                info.push(`Expected substring: not ${ EXPECTED(serializeOneLine(expected)) }`);
-                info.push(`Received string:        ${ RECEIVED(serializeOneLine(received)).replace(
-                    String(expected), INVERSE(String(expected))
+                info.push(`Expected substring: not ${ xterm.oliveGreen(serializeOneLine(expected)) }`);
+                info.push(`Received string:        ${ xterm.lightCoral(serializeOneLine(received)).replace(
+                    String(expected), xterm.inverse(String(expected))
                 ) }`);
             } else {
-                info.push(`Expected value: not ${ EXPECTED(serializeOneLine(expected)) }`);
-                info.push(`Received array:     ${ RECEIVED(serializeOneLine(received)).replace(
-                    serializeOneLine(expected), INVERSE(serializeOneLine(expected))
+                info.push(`Expected value: not ${ xterm.oliveGreen(serializeOneLine(expected)) }`);
+                info.push(`Received array:     ${ xterm.lightCoral(serializeOneLine(received)).replace(
+                    serializeOneLine(expected), xterm.inverse(serializeOneLine(expected))
                 ) }`);
             }
         },
         handleInfo(info) {
             if (receivedType === 'string') {
-                info.push(`Expected substring: ${ EXPECTED(serialize(expected, '').join('\n')) }`);
-                info.push(`Received string:    ${ RECEIVED(serialize(receivedType, '').join('\n')) }`);
+                info.push(`Expected substring: ${ xterm.oliveGreen(serialize(expected, '').join('\n')) }`);
+                info.push(`Received string:    ${ xterm.lightCoral(serialize(received, '').join('\n')) }`);
             } else {
                 const x = [ ...received ].findIndex(item =>
                     equals(item, expected)
@@ -212,8 +254,8 @@ export function toContain(this: MatcherService<Array<unknown> | string>, expecte
                     );
                 }
 
-                info.push(`Expected value: ${ EXPECTED(serializeOneLine(expected)) }`);
-                info.push(`Received array: ${ RECEIVED(serializeOneLine(receivedType)) }`);
+                info.push(`Expected value: ${ xterm.oliveGreen(serializeOneLine(expected)) }`);
+                info.push(`Received array: ${ xterm.lightCoral(serializeOneLine(received)) }`);
             }
         }
     });
@@ -232,23 +274,19 @@ export function toContain(this: MatcherService<Array<unknown> | string>, expecte
  *
  * @example
  * ```ts
- * xExpect([{ a: 1 }, { b: 2 }]).toContainEqual({ a: 1 }); // Passes
+ * expect([{ a: 1 }, { b: 2 }]).toContainEqual({ a: 1 }); // Passes
  * ```
  *
- * @since 1.0.0
+ * @since 3.0.0
  */
 
-export function toContainEqual(this: MatcherService<Array<unknown>>, expected: unknown): void {
+export function toContainEqual(this: MatcherService<Iterable<unknown> | string>, expected: unknown): void {
     const expectedLabels = [ 'expected' ];
-    ensureType.call(this, this.received, [ 'string', 'Array' ], 'Received', expectedLabels);
+    ensureIterable.call(this, expectedLabels);
 
     const received = this.received;
-    const receivedType = getType(received);
 
-
-    const index = [ ...received ].findIndex(item =>
-        equals(item, expected)
-    );
+    const index = Array.from(received).findIndex(item => equals(item, expected));
 
     const pass = index !== -1;
     handleFailure.call(this, {
@@ -256,13 +294,13 @@ export function toContainEqual(this: MatcherService<Array<unknown>>, expected: u
         expectedLabels,
         comment: 'deep equality',
         handleNot(info) {
-            info.push(`Expected value: not ${ EXPECTED(serializeOneLine(expected)) }`);
-            info.push(`Received array:     ${ RECEIVED(serializeOneLine(received)).replace(
-                serializeOneLine(expected), INVERSE(serializeOneLine(expected))
+            info.push(`Expected value: not ${ xterm.oliveGreen(serializeOneLine(expected)) }`);
+            info.push(`Received array:     ${ xterm.lightCoral(serializeOneLine(received)).replace(
+                serializeOneLine(expected), xterm.inverse(serializeOneLine(expected))
             ) }`);
         },
         handleInfo(info) {
-            if (receivedType === 'string' && typeof expected === 'string' && received.indexOf(expected) !== -1) {
+            if (typeof received === 'string' && typeof expected === 'string' && received.includes(expected)) {
                 info.push(
                     DIM(
                         'Looks like you wanted to test for string equality with the stricter `toContainEqual` matcher. ' +
@@ -271,8 +309,8 @@ export function toContainEqual(this: MatcherService<Array<unknown>>, expected: u
                 );
             }
 
-            info.push(`Expected: ${ EXPECTED(serializeOneLine(expected)) }`);
-            info.push(`Received: ${ RECEIVED(serializeOneLine(received)) }`);
+            info.push(`Expected: ${ xterm.oliveGreen(serializeOneLine(expected)) }`);
+            info.push(`Received: ${ xterm.lightCoral(serializeOneLine(received)) }`);
         }
     });
 }
@@ -291,8 +329,8 @@ export function toContainEqual(this: MatcherService<Array<unknown>>, expected: u
  *
  * @example
  * ```ts
- * xExpect({ a: 1, b: 2 }).toMatchObject({ a: 1 }); // Passes
- * xExpect({ a: 1 }).toMatchObject({ a: 1, b: 2 }); // Fails
+ * expect({ a: 1, b: 2 }).toMatchObject({ a: 1 }); // Passes
+ * expect({ a: 1 }).toMatchObject({ a: 1, b: 2 }); // Fails
  * ```
  *
  * @since 1.0.0
@@ -302,6 +340,7 @@ export function toMatchObject(this: MatcherService<object>, expected: object): v
     const expectedLabels = [ 'expected' ];
     ensureNotNullish.call(this, this.received, 'Received', expectedLabels);
     ensureType.call(this, this.received, [ 'object' ], 'Received', expectedLabels);
+    ensureNotNullish.call(this, expected, 'Expected', expectedLabels);
     ensureType.call(this, expected, [ 'object' ], 'Expected', expectedLabels);
 
     const received = this.received;

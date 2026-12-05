@@ -12,10 +12,9 @@ import type { HandleInfoType, HandleNotType } from '@handlers/interfaces/matcher
  * Imports
  */
 
-import { diffComponent } from '@diff/components/diff.component';
+import { xterm } from '@remotex-labs/xansi';
+import { isAsymmetric } from '@components/object.component';
 import { serializeError } from '@components/serialize.component';
-import { equals, isAsymmetric } from '@components/object.component';
-import { EXPECTED, INVERSE, RECEIVED } from '@components/color.component';
 import { ensureType, handleFailure, serializeOneLine } from '@handlers/matchers.handler';
 
 /**
@@ -73,23 +72,23 @@ export function getThrown(err: unknown): ThrownType {
 
 function buildInfo(expectedLabel: string, expectedValue: string, thrown: ThrownType | null, asymmetric = false): [ HandleNotType, HandleInfoType ] {
     const handleNot = (info: Array<string>): void => {
-        info.push(`Expected ${ expectedLabel }: not ${ EXPECTED(expectedValue) }`);
+        info.push(`Expected ${ expectedLabel }: not ${ xterm.oliveGreen(expectedValue) }`);
         if (thrown?.hasMessage) {
-            info.push(`Received message: ${ RECEIVED(serializeOneLine(asymmetric ? thrown.message : INVERSE(thrown.message))) }\n`);
+            info.push(`Received message: ${ xterm.lightCoral(serializeOneLine(asymmetric ? thrown.message : xterm.inverse(thrown.message))) }\n`);
         } else {
-            info.push(`Received value:   ${ RECEIVED(serializeOneLine(thrown?.value)) }`);
+            info.push(`Received value:   ${ xterm.lightCoral(serializeOneLine(thrown?.value)) }`);
         }
     };
 
     const handleInfo = (info: Array<string>): void => {
-        info.push(`Expected ${ expectedLabel }: ${ EXPECTED(expectedValue) }`);
+        info.push(`Expected ${ expectedLabel }: ${ xterm.oliveGreen(expectedValue) }`);
         if (thrown?.hasMessage) {
             if (asymmetric) {
-                info.push(`Received name:    ${ RECEIVED(serializeOneLine((thrown.value as Error)?.name)) }`);
+                info.push(`Received name:    ${ xterm.lightCoral(serializeOneLine((thrown.value as Error)?.name)) }`);
             }
-            info.push(`Received message: ${ RECEIVED(serializeOneLine(thrown.message)) }\n`);
+            info.push(`Received message: ${ xterm.lightCoral(serializeOneLine(thrown.message)) }\n`);
         } else {
-            info.push(`Received value:   ${ RECEIVED(serializeOneLine(thrown?.value)) }`);
+            info.push(`Received value:   ${ xterm.lightCoral(serializeOneLine(thrown?.value)) }`);
         }
     };
 
@@ -147,7 +146,7 @@ export function toThrowExpectedString(this: MatcherService, expected: string, th
  */
 
 export function toThrowExpectedRegExp(this: MatcherService, expected: RegExp, thrown: ThrownType | null): ThrownValueType {
-    const pass = thrown != null && expected.test(thrown.message);
+    const pass = thrown != null && new RegExp(expected).test(thrown.message);
     const [ handleNot, handleInfo ] = buildInfo('pattern', serializeOneLine(expected), thrown);
 
     return [ pass, handleNot, handleInfo ];
@@ -173,27 +172,25 @@ export function toThrowExpectedAsymmetric(this: MatcherService, expected: Abstra
 }
 
 /**
- * Checks whether a thrown value matches an expected object.
+ * Checks whether a thrown value carries the message of an expected object.
  *
- * @param expected - The expected object.
- * @param thrown - The thrown value or null.
+ * @param expected - An object, usually an `Error`, whose `message` the thrown value must have
+ * @param thrown - The thrown value, or `null` when nothing was thrown
+ * @returns A {@link ThrownValueType} tuple: `[pass, handleNot, handleInfo]`
  *
- * @returns A {@link ThrownValueType} tuple: `[pass, handleNot, handleInfo]`.
+ * @remarks
+ * Only the `message` is compared, as in Jest, so `toThrow(new Error('boom'))` passes for any error with that message.
+ * The thrown value must have a `message` property, so a thrown string never matches.
+ * Use an asymmetric matcher such as `expect.objectContaining({ code })` to check other properties.
  *
  * @see ThrownValueType
- * @since 1.0.0
+ * @since 3.0.0
  */
 
-export function toThrowExpectedObject(this: MatcherService, expected: object, thrown: ThrownType): ThrownValueType {
-    const pass = thrown != null && equals(serializeError(expected), thrown.serializedError);
-
-    const handleNot = (info: Array<string>): void => {
-        info.push(`Expected: not ${ EXPECTED(serializeOneLine(thrown.serializedError)) }`);
-    };
-
-    const handleInfo = (info: Array<string>): void => {
-        info.push(diffComponent(expected, thrown.serializedError, true));
-    };
+export function toThrowExpectedObject(this: MatcherService, expected: object, thrown: ThrownType | null): ThrownValueType {
+    const message = (expected as { message?: unknown }).message;
+    const pass = thrown != null && thrown.hasMessage && thrown.message === message;
+    const [ handleNot, handleInfo ] = buildInfo('message', serializeOneLine(message), thrown);
 
     return [ pass, handleNot, handleInfo ];
 }
@@ -233,7 +230,7 @@ export function toThrowExpectedObject(this: MatcherService, expected: object, th
  * @see getThrown
  * @see ThrownType
  *
- * @since 2.1.3
+ * @since 2.1.4
  */
 
 export function captureThrown(this: MatcherService): ThrownType | null {
@@ -269,10 +266,10 @@ export function captureThrown(this: MatcherService): ThrownType | null {
  *
  * @example
  * ```ts
- * xExpect(() => { throw new Error('Oops'); }).toThrow('Oops');
- * xExpect(() => { throw new TypeError(); }).toThrow(TypeError);
- * xExpect(() => { throw { code: 123 }; }).toThrow({ code: 123 });
- * xExpect(() => { throw new Error('fail'); }).not.toThrow('pass');
+ * expect(() => { throw new Error('Oops'); }).toThrow('Oops');
+ * expect(() => { throw new TypeError(); }).toThrow(TypeError);
+ * expect(() => { throw { code: 123 }; }).toThrow({ code: 123 });
+ * expect(() => { throw new Error('fail'); }).not.toThrow('pass');
  * ```
  *
  * @see MatcherService
@@ -296,10 +293,10 @@ export function toThrow(this: MatcherService, expected?: RegExp | string | Const
         pass = thrown != null;
         handleNot = (info: Array<string>): void => {
             if (thrown?.hasMessage) {
-                info.push(`Error name:    ${ RECEIVED((thrown.value as Error)?.name) }`);
-                info.push(`Error message: ${ RECEIVED(serializeOneLine(thrown.message)) }\n`);
+                info.push(`Error name:    ${ xterm.lightCoral((thrown.value as Error)?.name) }`);
+                info.push(`Error message: ${ xterm.lightCoral(serializeOneLine(thrown.message)) }\n`);
             } else {
-                info.push(`Error value: ${ RECEIVED(serializeOneLine(thrown?.value)) }`);
+                info.push(`Error value: ${ xterm.lightCoral(serializeOneLine(thrown?.value)) }`);
             }
         };
     } else if (typeof expected === 'function') {
@@ -328,7 +325,7 @@ export function toThrow(this: MatcherService, expected?: RegExp | string | Const
         },
         handleInfo(this: MatcherService, info: Array<string>) {
             if (!thrown) {
-                info.push(`${ RECEIVED('Received') } function did not throw`);
+                info.push(`${ xterm.lightCoral('Received') } function did not throw`);
             } else {
                 handleInfo?.call(this, info);
             }

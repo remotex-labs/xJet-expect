@@ -9,7 +9,7 @@ import type { NumericType } from '@matchers/interfaces/number-matcher.interface'
  * Imports
  */
 
-import { EXPECTED, RECEIVED } from '@components/color.component';
+import { xterm } from '@remotex-labs/xansi';
 import { handleNumericComparison } from '@handlers/number.handler';
 import { ensureType, handleFailure, serializeOneLine } from '@handlers/matchers.handler';
 
@@ -25,12 +25,12 @@ import { ensureType, handleFailure, serializeOneLine } from '@handlers/matchers.
  *
  * @example
  * ```ts
- * xExpect(0.2 + 0.1).toBeCloseTo(0.3, 2); // Passes
+ * expect(0.2 + 0.1).toBeCloseTo(0.3, 2); // Passes
  * ```
  *
  * @example
  * ```ts
- * xExpect(0.2 + 0.1).not.toBeCloseTo(0.3, 5); // Fails
+ * expect(0.2 + 0.1).not.toBeCloseTo(0.3, 5); // Fails
  * ```
  *
  * @see handleFailure
@@ -51,25 +51,25 @@ export function toBeCloseTo(this: MatcherService<number>, expected: number, prec
 
     const not = this.notModifier ? '      ' : '  ';
     const notLabel = this.notModifier ? 'not < ' : '< ';
-    const pass = receivedDifference < expectedDifference;
+    const pass = actual === expected || receivedDifference < expectedDifference;
 
     const details = [
-        `Expected precision:  ${ not }${ EXPECTED(precision.toString()) }`,
-        `Expected difference: ${ notLabel }${ EXPECTED(expectedDifferenceStr) }`,
-        `Received difference: ${ not }${ RECEIVED(receivedDifference.toString()) }`
+        `Expected precision:  ${ not }${ xterm.oliveGreen(precision.toString()) }`,
+        `Expected difference: ${ notLabel }${ xterm.oliveGreen(expectedDifferenceStr) }`,
+        `Received difference: ${ not }${ xterm.lightCoral(receivedDifference.toString()) }`
     ];
 
     handleFailure.call(this, {
         pass,
         expectedLabels,
         handleNot(info) {
-            info.push(`Expected: not ${ EXPECTED(serializeOneLine(expected)) }`);
-            info.push(`Received:     ${ RECEIVED(serializeOneLine(actual)) }\n`);
+            info.push(`Expected: not ${ xterm.oliveGreen(serializeOneLine(expected)) }`);
+            info.push(`Received:     ${ xterm.lightCoral(serializeOneLine(actual)) }\n`);
             info.push(...details);
         },
         handleInfo(info) {
-            info.push(`Expected: ${ EXPECTED(serializeOneLine(expected)) }`);
-            info.push(`Received: ${ RECEIVED(serializeOneLine(actual)) }\n`);
+            info.push(`Expected: ${ xterm.oliveGreen(serializeOneLine(expected)) }`);
+            info.push(`Received: ${ xterm.lightCoral(serializeOneLine(actual)) }\n`);
             info.push(...details);
         }
     });
@@ -82,12 +82,12 @@ export function toBeCloseTo(this: MatcherService<number>, expected: number, prec
  *
  * @example
  * ```ts
- * xExpect(10).toBeGreaterThan(5); // Passes
+ * expect(10).toBeGreaterThan(5); // Passes
  * ```
  *
  * @example
  * ```ts
- * xExpect(5).toBeGreaterThan(10); // Fails
+ * expect(5).toBeGreaterThan(10); // Fails
  * ```
  *
  * @see handleNumericComparison
@@ -105,12 +105,12 @@ export function toBeGreaterThan(this: MatcherService<NumericType>, expected: Num
  *
  * @example
  * ```ts
- * xExpect(5).toBeGreaterThanOrEqual(5); // Passes
+ * expect(5).toBeGreaterThanOrEqual(5); // Passes
  * ```
  *
  * @example
  * ```ts
- * xExpect(4).toBeGreaterThanOrEqual(5); // Fails
+ * expect(4).toBeGreaterThanOrEqual(5); // Fails
  * ```
  *
  * @see handleNumericComparison
@@ -128,12 +128,12 @@ export function toBeGreaterThanOrEqual(this: MatcherService<NumericType>, expect
  *
  * @example
  * ```ts
- * xExpect(3).toBeLessThan(5); // Passes
+ * expect(3).toBeLessThan(5); // Passes
  * ```
  *
  * @example
  * ```ts
- * xExpect(6).toBeLessThan(5); // Fails
+ * expect(6).toBeLessThan(5); // Fails
  * ```
  *
  * @see handleNumericComparison
@@ -152,12 +152,12 @@ export function toBeLessThan(this: MatcherService<NumericType>, expected: Numeri
  *
  * @example
  * ```ts
- * xExpect(5).toBeLessThanOrEqual(5); // Passes
+ * expect(5).toBeLessThanOrEqual(5); // Passes
  * ```
  *
  * @example
  * ```ts
- * xExpect(7).toBeLessThanOrEqual(5); // Fails
+ * expect(7).toBeLessThanOrEqual(5); // Fails
  * ```
  *
  * @see handleNumericComparison

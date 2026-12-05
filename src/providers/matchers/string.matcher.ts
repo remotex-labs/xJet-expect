@@ -8,8 +8,8 @@ import type { MatcherService } from '@services/matcher.service';
  * Imports
  */
 
+import { xterm } from '@remotex-labs/xansi';
 import { xJetTypeError } from '@errors/type.error';
-import { EXPECTED, RECEIVED } from '@components/color.component';
 import { diffComponent, getType } from '@diff/components/diff.component';
 import { ensureType, handleFailure, serializeOneLine } from '@handlers/matchers.handler';
 
@@ -24,9 +24,9 @@ import { ensureType, handleFailure, serializeOneLine } from '@handlers/matchers.
  *
  * @example
  * ```ts
- * xExpect("abc").toHaveLength(3); // Passes
- * xExpect("abc").toHaveLength(5); // Fails
- * xExpect("abc").not.toHaveLength(2); // Passes
+ * expect("abc").toHaveLength(3); // Passes
+ * expect("abc").toHaveLength(5); // Fails
+ * expect("abc").not.toHaveLength(2); // Passes
  * ```
  *
  * @since 1.0.0
@@ -36,10 +36,10 @@ export function toHaveLength(this: MatcherService<string>, length: number | bigi
     const expectedLabels = [ 'length' ];
     ensureType.call(this, length, [ 'number', 'bigint' ], 'Expected', expectedLabels);
 
-    if(!Object.hasOwn(<object> <unknown> this.received, 'length') || !Number.isSafeInteger(this.received.length)) {
+    if (this.received == null || !Number.isSafeInteger(this.received.length)) {
         throw new xJetTypeError({
             expectedLabels,
-            message: `${ RECEIVED('received') } value must have a length property whose value must be a number`,
+            message: `${ xterm.lightCoral('received') } value must have a length property whose value must be a number`,
             received: { value: this.received, type: getType(this.received) },
             assertionChain: this.assertionChain
         });
@@ -52,13 +52,13 @@ export function toHaveLength(this: MatcherService<string>, length: number | bigi
         pass,
         expectedLabels,
         handleNot(this: MatcherService, info: Array<string>): void {
-            info.push(`Expected length: not ${ EXPECTED(serializeOneLine(length)) }`);
-            info.push(`Received string:     ${ RECEIVED(serializeOneLine(received)) }`);
+            info.push(`Expected length: not ${ xterm.oliveGreen(serializeOneLine(length)) }`);
+            info.push(`Received string:     ${ xterm.lightCoral(serializeOneLine(received)) }`);
         },
         handleInfo(this: MatcherService, info: Array<string>): void {
-            info.push(`Expected length: ${ EXPECTED(serializeOneLine(length)) }`);
-            info.push(`Received length: ${ RECEIVED(serializeOneLine(received.length)) }`);
-            info.push(`Received string: ${ RECEIVED(serializeOneLine(received)) }`);
+            info.push(`Expected length: ${ xterm.oliveGreen(serializeOneLine(length)) }`);
+            info.push(`Received length: ${ xterm.lightCoral(serializeOneLine(received.length)) }`);
+            info.push(`Received string: ${ xterm.lightCoral(serializeOneLine(received)) }`);
         }
     });
 }
@@ -75,9 +75,9 @@ export function toHaveLength(this: MatcherService<string>, length: number | bigi
  *
  * @example
  * ```ts
- * xExpect("Hello World").toMatch("World"); // Passes
- * xExpect("Hello World").toMatch(/world/i); // Passes (case-insensitive)
- * xExpect("Hello World").not.toMatch("Earth"); // Passes
+ * expect("Hello World").toMatch("World"); // Passes
+ * expect("Hello World").toMatch(/world/i); // Passes (case-insensitive)
+ * expect("Hello World").not.toMatch("Earth"); // Passes
  * ```
  *
  * @since 1.0.0
@@ -97,12 +97,14 @@ export function toMatch(this: MatcherService<string>, expected: RegExp | string)
         pass,
         expectedLabels,
         handleNot(this: MatcherService, info: Array<string>): void {
-            info.push(`Expected: not ${ EXPECTED(serializeOneLine(received)) }`);
+            const label = `Expected ${ expected instanceof RegExp ? 'pattern' : 'substring' }: not `;
+            info.push(`${ label }${ xterm.oliveGreen(serializeOneLine(expected)) }`);
+            info.push(`${ 'Received string:'.padEnd(label.length) }${ xterm.lightCoral(serializeOneLine(received)) }`);
         },
         handleInfo(this: MatcherService, info: Array<string>): void {
             if(expected instanceof RegExp) {
-                info.push(`Expected pattern: ${ EXPECTED(serializeOneLine(expected)) }`);
-                info.push(`Received string:  ${ RECEIVED(serializeOneLine(received)) }`);
+                info.push(`Expected pattern: ${ xterm.oliveGreen(serializeOneLine(expected)) }`);
+                info.push(`Received string:  ${ xterm.lightCoral(serializeOneLine(received)) }`);
             } else {
                 info.push(diffComponent(expected, received, true));
             }

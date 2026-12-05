@@ -11,7 +11,17 @@ import { MatcherService } from '@services/matcher.service';
 import { AbstractPattern } from '@patterns/abstract.pattern';
 
 /**
- * MatcherService
+ * Helpers
+ */
+
+/**
+ * A matcher service whose assertion chain is set to `toThrow`.
+ *
+ * @remarks
+ * It extends the real `MatcherService`,
+ * so `toThrow` reads the `.rejects` and `.resolves` modifiers from a genuine instance.
+ *
+ * @since 1.0.0
  */
 
 class TestMatcher extends MatcherService {
@@ -21,6 +31,16 @@ class TestMatcher extends MatcherService {
         super(received);
     }
 }
+
+/**
+ * A custom pattern that matches numbers above a threshold.
+ *
+ * @remarks
+ * It overrides `matches` and calls `applyInverse` itself,
+ * the way a pattern written before 3.0.0 does, so `toThrow` is also checked against that kind of subclass.
+ *
+ * @since 1.0.0
+ */
 
 class GreaterThan extends AbstractPattern {
     constructor(private threshold: number) {
@@ -65,14 +85,14 @@ describe('toThrow matcher', () => {
         expect(() => toThrow.call(matcher, /fail/)).not.toThrow();
     });
 
-    test('throws when function throws an object', () => {
+    test('should compare only the message when the expected value is an object', () => {
         const obj = { code: 123 };
         const fn = () => {
             throw obj;
         };
         const matcher = new TestMatcher(fn);
 
-        expect(() => toThrow.call(matcher, obj)).not.toThrow();
+        expect(() => toThrow.call(matcher, obj)).toThrow(/Expected message: /);
         expect(() => toThrow.call(matcher)).not.toThrow();
     });
 
@@ -134,5 +154,38 @@ describe('toThrow matcher', () => {
         const matcher = new TestMatcher(fn);
 
         expect(() => toThrow.call(matcher, obj)).toThrow();
+    });
+});
+
+describe('the RegExp that toThrow receives', () => {
+    test('should give the same result for a global pattern on every call', () => {
+        const pattern = /boom/g;
+        const thrower = (): never => {
+            throw new Error('boom');
+        };
+
+        for (let i = 0; i < 3; i++) {
+            expect(() => toThrow.call(new TestMatcher(thrower), pattern)).not.toThrow();
+        }
+    });
+});
+
+describe('the expected objects that toThrow compares', () => {
+    test('should pass for any thrown error with the message of the expected error', () => {
+        const thrower = (): never => {
+            throw new TypeError('boom');
+        };
+
+        expect(() => toThrow.call(new TestMatcher(thrower), new Error('boom'))).not.toThrow();
+        expect(() => toThrow.call(new TestMatcher(thrower), { message: 'boom' })).not.toThrow();
+        expect(() => toThrow.call(new TestMatcher(thrower), { message: 'nope' })).toThrow(/Expected message: /);
+    });
+
+    test('should never match a thrown string against an object', () => {
+        const thrower = (): never => {
+            throw 'boom';
+        };
+
+        expect(() => toThrow.call(new TestMatcher(thrower), { message: 'boom' })).toThrow(/Expected message: /);
     });
 });
