@@ -1,8 +1,67 @@
 /**
+ * Type-only imports erased during TypeScript compilation.
+ */
+
+import type { SidebarItemType } from '@viteplus/versions';
+
+/**
  * Imports
  */
 
 import { defineVersionedConfig } from '@viteplus/versions';
+
+/**
+ * The untitled first group of every sidebar.
+ *
+ * @remarks
+ * VitePress draws a divider between top-level groups,
+ * so keeping these two links in one group without a title sets them apart from the rest of the tree.
+ */
+
+const startGroup: SidebarItemType = {
+    items: [
+        { text: 'Getting Started', link: '/guide/' },
+        { text: 'Release Notes', link: '/release' }
+    ]
+};
+
+/**
+ * The matcher reference, which has the same pages in every version.
+ */
+
+const matchersGroup: SidebarItemType = {
+    text: 'Matchers',
+    collapsed: false,
+    base: '/matchers/',
+    items: [
+        { text: 'Equality', link: 'equality' },
+        { text: 'Numbers', link: 'numbers' },
+        { text: 'Strings', link: 'strings' },
+        { text: 'Objects & Arrays', link: 'objects' },
+        { text: 'Functions & Errors', link: 'functions' },
+        { text: 'Mocks & Spies', link: 'mocks' }
+    ]
+};
+
+/**
+ * The sidebar of an archived line.
+ *
+ * @remarks
+ * A version key does not inherit from `root`,
+ * so every archived line names this tree rather than linking the guide pages that only the current line has.
+ */
+
+const archivedSidebar: Array<SidebarItemType> = [
+    startGroup,
+    {
+        text: 'Guide',
+        items: [
+            { text: 'Modifiers', link: '/guide/modifiers' },
+            { text: 'Asymmetric Matchers', link: '/guide/asymmetric' }
+        ]
+    },
+    matchersGroup
+];
 
 /**
  * Doc config
@@ -22,7 +81,7 @@ export default defineVersionedConfig({
         ]
     ],
     versionsConfig: {
-        current: 'v2.0.x',
+        current: 'v3.0.x',
         versionSwitcher: false
     },
     themeConfig: {
@@ -49,29 +108,23 @@ export default defineVersionedConfig({
             { component: 'VersionSwitcher' }
         ],
 
-        sidebar: [
-            {
-                text: 'Introduction',
-                items: [
-                    { text: 'Getting Started', link: '/guide/' },
-                    { text: 'Modifiers', link: '/guide/modifiers' },
-                    { text: 'Asymmetric Matchers', link: '/guide/asymmetric' }
-                ]
-            },
-            {
-                text: 'Matchers',
-                collapsed: false,
-                base: '/matchers/',
-                items: [
-                    { text: 'Equality', link: 'equality' },
-                    { text: 'Numbers', link: 'numbers' },
-                    { text: 'Strings', link: 'strings' },
-                    { text: 'Objects & Arrays', link: 'objects' },
-                    { text: 'Functions & Errors', link: 'functions' },
-                    { text: 'Mocks & Spies', link: 'mocks' }
-                ]
-            }
-        ],
+        sidebar: {
+            root: [
+                startGroup,
+                {
+                    text: 'Guide',
+                    items: [
+                        { text: 'Modifiers', link: '/guide/modifiers' },
+                        { text: 'Asymmetric Matchers', link: '/guide/asymmetric' },
+                        { text: 'Assertion Count', link: '/guide/assertion-count' }
+                    ]
+                },
+                matchersGroup
+            ],
+            'v2.1.x': archivedSidebar,
+            'v2.0.x': archivedSidebar,
+            'v1.0.x': archivedSidebar
+        },
 
         socialLinks: [
             { icon: 'github', link: 'https://github.com/remotex-labs/xJet-expect' },
