@@ -1749,3 +1749,30 @@ describe('serializeError', () => {
         expect(serializeError(true)).toBe(true);
     });
 });
+
+describe('the references that serialize marks as circular', () => {
+    test('should print an object that appears twice without a cycle in full both times', () => {
+        const shared = { a: 1 };
+
+        expect(serialize({ p: shared, q: shared }, '')).not.toContain('[Circular]');
+    });
+
+    test('should still mark a real cycle', () => {
+        const cycle: Record<string, unknown> = { a: 1 };
+        cycle.self = cycle;
+
+        expect(serialize(cycle, '')).toContain('self: [Circular]');
+    });
+});
+
+describe('the values that serialize used to crash on', () => {
+    test('should print an invalid Date', () => {
+        expect(serialize(new Date('x'), '')).toEqual([ '[Date: Invalid Date]' ]);
+    });
+
+    test('should print a hole in a sparse array as <empty>', () => {
+         
+        expect(serialize([ , 1 ], '')).toEqual([ '[', '<empty>,', '1', ']' ]);
+        expect(serialize([ undefined, 1 ], '')).toEqual([ '[', 'undefined,', '1', ']' ]);
+    });
+});
