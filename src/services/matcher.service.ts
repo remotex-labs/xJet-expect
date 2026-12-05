@@ -9,11 +9,12 @@ import type { PromisifiedMatchersType } from '@interfaces/matchers.interface';
  * Imports
  */
 
+import { xterm } from '@remotex-labs/xansi';
 import { xJetTypeError } from '@errors/type.error';
-import { RECEIVED } from '@components/color.component';
 import { xJetPromiseError } from '@errors/promise.error';
 import { isPromise } from '@components/promise.component';
 import { getType } from '@diff/components/diff.component';
+import { countAssertion } from '@components/assertion.component';
 
 /**
  * Service class for managing matcher assertions with support for modifiers and async handling.
@@ -30,7 +31,7 @@ import { getType } from '@diff/components/diff.component';
  *
  * @example
  * ```ts
- * await xExpect(promiseValue).resolves.toBe(expectedValue)
+ * await expect(promiseValue).resolves.toBe(expectedValue)
  * ```
  *
  * @since 1.0.0
@@ -38,12 +39,23 @@ import { getType } from '@diff/components/diff.component';
 
 export class MatcherService<T = unknown> {
     /**
-     * The name of the matcher or assertion that was invoked.
+     * The name of the matcher that ran last on this chain.
      *
-     * @since 1.0.0
+     * @remarks
+     * Failure messages and the `matcherResult` of an error read it.
+     * It was called `macherName` before version 3.0.0.
+     *
+     * @example
+     * ```ts
+     * const chain = expect(1);
+     * chain.toBe(1);
+     * chain.matcherName; // 'toBe'
+     * ```
+     *
+     * @since 3.0.0
      */
 
-    macherName: string = '';
+    matcherName: string = '';
 
     /**
      * Indicates if the matcher is dealing with a promise resolution or rejection.
@@ -106,15 +118,14 @@ export class MatcherService<T = unknown> {
      *
      * @returns The matcher instance with `.not` applied, excluding chaining `.not`, `.rejects`, and `.resolves`.
      *
-     * @since 1.0.0
+     * @since 3.0.0
      */
 
-    get not(): Omit<this & PromisifiedMatchersType, 'not' | 'rejects' | 'resolved'> {
+    get not(): Omit<this & PromisifiedMatchersType, 'not' | 'rejects' | 'resolves'> {
         this.notModifier = true;
 
         return <this & PromisifiedMatchersType>this;
     }
-
 
     /**
      * Applies the `.rejects` modifier, expecting the promise to reject.
@@ -123,11 +134,11 @@ export class MatcherService<T = unknown> {
      *
      * @returns The matcher instance with `.rejects` applied, excluding chaining `.rejects` and `.resolves`.
      *
-     * @since 1.0.0
+     * @since 3.0.0
      */
 
-    get rejects(): Omit<PromisifiedMatchersType & this, 'rejects' | 'resolved'> {
-        if (this.resolvesModifier) throw new Error('Cannot use "rejects" modifier after "resolved" modifier.');
+    get rejects(): Omit<PromisifiedMatchersType & this, 'rejects' | 'resolves'> {
+        if (this.resolvesModifier) throw new Error('Cannot use "rejects" modifier after "resolves" modifier.');
         this.rejectsModifier = true;
 
         return <PromisifiedMatchersType & this>this;
@@ -140,11 +151,11 @@ export class MatcherService<T = unknown> {
      *
      * @returns The matcher instance with `.resolves` applied, excluding chaining `.rejects` and `.resolves`.
      *
-     * @since 1.0.0
+     * @since 3.0.0
      */
 
-    get resolves(): Omit<PromisifiedMatchersType & this, 'rejects' | 'resolved'> {
-        if (this.rejectsModifier) throw new Error('Cannot use "resolved" modifier after "rejects" modifier.');
+    get resolves(): Omit<PromisifiedMatchersType & this, 'rejects' | 'resolves'> {
+        if (this.rejectsModifier) throw new Error('Cannot use "resolves" modifier after "rejects" modifier.');
         this.resolvesModifier = true;
 
         return <PromisifiedMatchersType & this>this;
@@ -163,7 +174,8 @@ export class MatcherService<T = unknown> {
      */
 
     protected invoke(name: string, matcher: FunctionType, args: Array<unknown>): void | Promise<void> {
-        this.macherName = name;
+        this.matcherName = name;
+        countAssertion();
 
         // todo remove invoke and invokeAsync from the stack
         if (this.rejectsModifier || this.resolvesModifier) {
@@ -199,7 +211,7 @@ export class MatcherService<T = unknown> {
 
         if (!isPromise(valueOrPromise)) {
             throw new xJetTypeError({
-                message: `${ RECEIVED('received') } value must be a promise or a function returning a promise`,
+                message: `${ xterm.lightCoral('received') } value must be a promise or a function returning a promise`,
                 assertionChain: this.assertionChain,
                 received: {
                     type: getType(valueOrPromise),
@@ -253,7 +265,7 @@ export class MatcherService<T = unknown> {
         const received = kind === 'Resolved' ? 'resolved' : 'rejected';
         const expected = kind === 'Resolved' ? 'rejected' : 'resolved';
         throw new xJetPromiseError({
-            message: `${ RECEIVED('received') } promise ${ received } instead of ${ expected }`,
+            message: `${ xterm.lightCoral('received') } promise ${ received } instead of ${ expected }`,
             received: receivedValue,
             promiseKind: kind,
             assertionChain: this.assertionChain

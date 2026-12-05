@@ -8,6 +8,33 @@ import { xJetPromiseError } from '@errors/promise.error';
 import { MatcherService } from '@services/matcher.service';
 
 /**
+ * Helpers
+ */
+
+/**
+ * Runs a callback and returns the value that it threw.
+ *
+ * @param callback - The code that must throw
+ * @returns The thrown value
+ *
+ * @remarks
+ * Fails the test when the callback returns normally,
+ * so the assertions on the thrown value can never pass by accident.
+ *
+ * @since 3.0.0
+ */
+
+function thrownBy(callback: () => unknown): any {
+    try {
+        callback();
+    } catch (error) {
+        return error;
+    }
+
+    throw new Error('Expected the callback to throw');
+}
+
+/**
  * Tests
  */
 
@@ -25,7 +52,7 @@ describe('MatcherService', () => {
 
             // Set resolvesModifier first
             matcher['resolvesModifier'] = true;
-            expect(() => matcher.rejects).toThrow('Cannot use "rejects" modifier after "resolved" modifier.');
+            expect(() => matcher.rejects).toThrow('Cannot use "rejects" modifier after "resolves" modifier.');
 
             // Now test normal behavior
             matcher['resolvesModifier'] = false;
@@ -40,7 +67,7 @@ describe('MatcherService', () => {
             // Set rejectsModifier first
             matcher['rejectsModifier'] = true;
 
-            expect(() => matcher.resolves).toThrow('Cannot use "resolved" modifier after "rejects" modifier.');
+            expect(() => matcher.resolves).toThrow('Cannot use "resolves" modifier after "rejects" modifier.');
 
             // Now test normal behavior
             matcher['rejectsModifier'] = false;
@@ -179,13 +206,11 @@ describe('MatcherService', () => {
                 matcher['throwPromiseError']('Resolved', 'someValue')
             ).toThrow(xJetPromiseError);
 
-            try {
-                matcher['throwPromiseError']('Resolved', 'someValue');
-            } catch (err) {
-                expect(err).toBeInstanceOf(xJetPromiseError);
-                expect((err as any).message).toContain('received promise resolved instead of rejected');
-                expect((err as any).message).toContain('expect(received).rejects.toThrow()');
-            }
+            const error = thrownBy(() => matcher['throwPromiseError']('Resolved', 'someValue'));
+
+            expect(error).toBeInstanceOf(xJetPromiseError);
+            expect(error.message).toContain('received promise resolved instead of rejected');
+            expect(error.message).toContain('expect(received).rejects.toThrow()');
         });
     });
 });
