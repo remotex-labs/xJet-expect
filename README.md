@@ -6,7 +6,7 @@
 [![License: MPL 2.0](https://img.shields.io/badge/License-MPL_2.0-brightgreen.svg)](https://opensource.org/licenses/MPL-2.0)
 [![Test CI](https://github.com/remotex-labs/xJet-expect/actions/workflows/ci.yml/badge.svg)](https://github.com/remotex-labs/xJet-expect/actions/workflows/ci.yml)
 [![Discord](https://img.shields.io/discord/1364348850696884234?logo=Discord&label=Discord)](https://discord.gg/psV9grS9th)
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/remotex-labs/xJet-expect)
+[![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-blue)](https://deepwiki.com/remotex-labs/xJet-expect)
 
 A TypeScript-based matcher library for testing mocks and verifying function calls, thrown errors, and returned values.  
 Inspired by Jest-style assertions with xJet support for extended mock / spy in esm.
@@ -21,49 +21,53 @@ pnpm add -D @remotex-labs/xjet-expect
 yarn add --dev @remotex-labs/xjet-expect
 ```
 
-xJet-Expect requires Node.js 20 or later.
+xJet-Expect requires Node.js 22 or later.
 
 ## Key Features
 
 - **TypeScript First**: Full TypeScript support with comprehensive type definitions
-- **Modern ESM Support**: Works seamlessly with ES modules
+- **ESM and CommonJS**: Works with `import` and `require`, with no runtime dependencies
 - **Detailed Error Messages**: Helpful, colorized error output for failed assertions
 - **Asymmetric Matchers**: Flexible partial matching for complex objects
 - **Mock Tracking**: Comprehensive mock function call tracking and assertions
+- **Assertion Count**: `expect.assertions(n)` and `expect.hasAssertions()` fail a test whose matchers never ran
 - **Promise Testing**: First-class support for async/await and Promise testing
 
 ## Quick Start
 
-```ts
-import { xExpect, test } from '@remotex-labs/xjet-expect';
+Inside the [xJet](https://remotex-labs.github.io/xJet/) runner, `expect`, `test`, and the `xJet` mock namespace are
+globals, so a spec file needs no imports. Outside the runner, import `expect` from the package:
 
+```ts
+import { expect } from '@remotex-labs/xjet-expect';
+```
+
+```ts
 test('basic assertions', () => {
   // Equality
-  xExpect(2 + 2).toBe(4);
-  xExpect({ name: 'test' }).toEqual({ name: 'test' });
+  expect(2 + 2).toBe(4);
+  expect({ name: 'test' }).toEqual({ name: 'test' });
   
   // Truthiness
-  xExpect(true).toBeTruthy();
-  xExpect(null).toBeFalsy();
+  expect(true).toBeTruthy();
+  expect(null).toBeFalsy();
   
   // Numbers
-  xExpect(10).toBeGreaterThan(5);
-  xExpect(5).toBeLessThanOrEqual(5);
+  expect(10).toBeGreaterThan(5);
+  expect(5).toBeLessThanOrEqual(5);
   
   // Strings
-  xExpect('hello world').toContain('world');
-  xExpect('test string').toMatch(/test/);
+  expect('hello world').toContain('world');
+  expect('test string').toMatch(/test/);
   
   // Objects
-  xExpect({ user: { name: 'John' } }).toHaveProperty('user.name');
+  expect({ user: { name: 'John' } }).toHaveProperty('user.name');
 });
 ```
 
 ## Mock Functions
 
 ```ts
-import { xExpect, test, jest } from '@remotex-labs/xjet-expect';
-
 test('mock function calls', () => {
   const mockFn = xJet.fn();
   
@@ -71,11 +75,11 @@ test('mock function calls', () => {
   mockFn('second call');
   
   // Verify calls
-  xExpect(mockFn).toHaveBeenCalled();
-  xExpect(mockFn).toHaveBeenCalledTimes(2);
-  xExpect(mockFn).toHaveBeenCalledWith('first call');
-  xExpect(mockFn).toHaveBeenLastCalledWith('second call');
-  xExpect(mockFn).toHaveBeenNthCalledWith(1, 'first call');
+  expect(mockFn).toHaveBeenCalled();
+  expect(mockFn).toHaveBeenCalledTimes(2);
+  expect(mockFn).toHaveBeenCalledWith('first call');
+  expect(mockFn).toHaveBeenLastCalledWith('second call');
+  expect(mockFn).toHaveBeenNthCalledWith(1, 'first call');
 });
 
 test('mock return values', () => {
@@ -83,33 +87,31 @@ test('mock return values', () => {
     .mockReturnValueOnce('first')
     .mockReturnValueOnce('second');
   
-  xExpect(mockFn()).toBe('first');
-  xExpect(mockFn()).toBe('second');
+  expect(mockFn()).toBe('first');
+  expect(mockFn()).toBe('second');
   
-  xExpect(mockFn).toHaveReturned();
-  xExpect(mockFn).toHaveReturnedTimes(2);
-  xExpect(mockFn).toHaveLastReturnedWith('second');
-  xExpect(mockFn).toHaveNthReturnedWith(1, 'first');
+  expect(mockFn).toHaveReturned();
+  expect(mockFn).toHaveReturnedTimes(2);
+  expect(mockFn).toHaveLastReturnedWith('second');
+  expect(mockFn).toHaveNthReturnedWith(1, 'first');
 });
 ```
 
 ## Async Testing
 
 ```ts
-import { xExpect, test } from '@remotex-labs/xjet-expect';
-
 test('async functions', async () => {
   // Promise resolution
-  await xExpect(Promise.resolve('success')).resolves.toBe('success');
-  await xExpect(Promise.resolve({ id: 123 })).resolves.toHaveProperty('id');
+  await expect(Promise.resolve('success')).resolves.toBe('success');
+  await expect(Promise.resolve({ id: 123 })).resolves.toHaveProperty('id');
   
   // Promise rejection
-  await xExpect(Promise.reject(new Error('failed'))).rejects.toThrow('failed');
+  await expect(Promise.reject(new Error('failed'))).rejects.toThrow('failed');
   
   // Async functions
   const fetchData = async () => ({ id: 123, name: 'test' });
-  await xExpect(fetchData()).resolves.toEqual(
-    xExpect.objectContaining({ id: xExpect.any(Number) })
+  await expect(fetchData()).resolves.toEqual(
+    expect.objectContaining({ id: expect.any(Number) })
   );
 });
 ```
@@ -117,8 +119,6 @@ test('async functions', async () => {
 ## Asymmetric Matchers
 
 ```ts
-import { xExpect, test } from '@remotex-labs/xjet-expect';
-
 test('flexible assertions with asymmetric matchers', () => {
   const user = {
     id: 123,
@@ -128,37 +128,23 @@ test('flexible assertions with asymmetric matchers', () => {
     roles: ['user', 'admin']
   };
   
-  xExpect(user).toEqual(xExpect.objectContaining({
-    id: xExpect.any(Number),
-    name: xExpect.stringContaining('John'),
-    email: xExpect.stringMatching(/^.+@example\.com$/),
-    createdAt: xExpect.any(Date),
-    roles: xExpect.arrayContaining(['admin'])
+  expect(user).toEqual(expect.objectContaining({
+    id: expect.any(Number),
+    name: expect.stringContaining('John'),
+    email: expect.stringMatching(/^.+@example\.com$/),
+    createdAt: expect.any(Date),
+    roles: expect.arrayContaining(['admin'])
   }));
 });
 ```
 
-## Custom Matchers
+## Assertion Count
 
 ```ts
-import { xExpect } from '@remotex-labs/xjet-expect';
+test('should call the handler for every item', () => {
+  expect.assertions(2);
 
-// Define a custom matcher
-xExpect.extend({
-  toBeEvenNumber(received) {
-    const pass = typeof received === 'number' && received % 2 === 0;
-    
-    return {
-      pass,
-      message: () => `Expected ${received} ${pass ? 'not ' : ''}to be an even number`
-    };
-  }
-});
-
-// Use custom matcher
-test('custom matchers', () => {
-  xExpect(4).toBeEvenNumber();
-  xExpect(3).not.toBeEvenNumber();
+  [ 1, 2 ].forEach(item => expect(item).toBeGreaterThan(0));
 });
 ```
 
