@@ -1,5 +1,5 @@
 /**
- * Import will remove at compile time
+ * Type-only imports erased during TypeScript compilation.
  */
 
 import type { xBuildConfig } from '@remotex-labs/xbuild';
@@ -17,6 +17,9 @@ import pkg from './package.json' with { type: 'json' };
 
 export const config: xBuildConfig = {
     common: {
+        declaration: {
+            outDir: 'dist'
+        },
         esbuild: {
             bundle: true,
             minify: true,
@@ -39,9 +42,11 @@ export const config: xBuildConfig = {
             }
         },
         cjs: {
+            declaration: false,
             esbuild: {
                 format: 'cjs',
-                outdir: 'dist/cjs'
+                outdir: 'dist/cjs',
+                outExtension: { '.js': '.cjs' }
             }
         }
     }
