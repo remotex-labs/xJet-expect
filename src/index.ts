@@ -9,9 +9,16 @@ export type * from '@interfaces/functions.interface';
  */
 
 export * from '@components/object.component';
+export { getAssertionCount, resetAssertions, verifyAssertions } from '@components/assertion.component';
 export * from '@components/promise.component';
 export * from '@components/serialize.component';
-export { xExpect } from '@components/expect.component';
+export { expect, xExpect } from '@components/expect.component';
+
+/**
+ * Errors
+ */
+
+export { xJetAssertionError } from '@errors/assertion.error';
 
 /**
  * Modules
