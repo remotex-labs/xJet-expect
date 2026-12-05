@@ -33,7 +33,6 @@ pnpm install
 | `pnpm build`         | Build the library to `dist/`.                            |
 | `pnpm dev`           | Build in watch mode.                                     |
 | `pnpm test`          | Run the test suite (xJet).                               |
-| `pnpm test:coverage` | Run tests with coverage.                                 |
 | `pnpm lint`          | Run markdownlint, ESLint, and the TypeScript type check. |
 | `pnpm build:clean`   | Remove `dist/` and rebuild from scratch.                 |
 | `pnpm docs:dev`      | Serve the VitePress docs locally.                        |
@@ -87,16 +86,25 @@ providers: Fix asymmetric equality for Map
 ## Tests
 
 Tests use **xJet**. Place a `*.spec.ts` file next to the code it covers, and assert both the passing and failing
-paths of the matcher.
+paths of the matcher. Import the code under test through the path aliases, and assert with the global `expect` that
+xJet provides:
 
 ```ts
-import { xExpect } from '@remotex-labs/xjet-expect';
+import { expect as xExpect } from '@components/expect.component';
 
 describe('toEqual', () => {
-    test('matches structurally equal objects', () => {
-        xExpect({ id: 42 }).toEqual({ id: 42 });
+    test('should match structurally equal objects', () => {
+        expect(() => xExpect({ id: 42 }).toEqual({ id: 42 })).not.toThrow();
+        expect(() => xExpect({ id: 42 }).toEqual({ id: 43 })).toThrow();
     });
 });
+```
+
+Failure messages call `xterm` from `@remotex-labs/xansi` directly. `xJet.mock` cannot replace the shared `xterm`
+chains, so assert on the real colored text, built with the same calls:
+
+```ts
+expect(message).toContain(xterm.oliveGreen('- 3'));
 ```
 
 Cover edge cases: negated matchers (`.not`), asymmetric matchers, async `resolves`/`rejects`, and invalid input
