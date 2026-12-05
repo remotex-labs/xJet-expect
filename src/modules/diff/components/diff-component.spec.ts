@@ -2,14 +2,25 @@
  * Imports
  */
 
+import { xterm } from '@remotex-labs/xansi';
+import { DIM } from '@components/color.component';
 import { serialize } from '@components/serialize.component';
 import { cleanupSemantic } from '@diff/components/semantic.component';
-import { CYAN, DIM, EXPECTED, INVERSE, RECEIVED } from '@components/color.component';
 import { diffLinesRaw, diffStringsRaw, DiffTypes } from '@diff/providers/string.provider';
 import { diffArgs, diffComponent, diffStrings, getType, normalizeAsymmetric } from '@diff/components/diff.component';
 
 /**
- * DummyPattern
+ * Helpers
+ */
+
+/**
+ * A pattern-shaped object that matches only the string `match`.
+ *
+ * @remarks
+ * It implements `matches` and `expectedLabel` without extending `AbstractPattern`,
+ * which is all that `isAsymmetric` looks for, so the diff treats it as a pattern.
+ *
+ * @since 1.0.0
  */
 
 class DummyPattern {
@@ -29,10 +40,6 @@ class DummyPattern {
 
 beforeAll(() => {
     xJet.mock(DIM, str => `DIM(${ str })`);
-    xJet.mock(CYAN, str => `CYAN(${ str })`);
-    xJet.mock(INVERSE, str => `INVERSE(${ str })`);
-    xJet.mock(EXPECTED, str => `EXPECTED(${ str })`);
-    xJet.mock(RECEIVED, str => `RECEIVED(${ str })`);
     xJet.mock(cleanupSemantic);
 });
 
@@ -79,11 +86,11 @@ describe('diffStrings', () => {
 
         const output = diffStrings(a, b, result);
 
-        expect(CYAN).toHaveBeenCalledWith('\n@@ -1,2 +1,2 @@\n');
+        expect(output).toContain(xterm.cyan('\n@@ -1,2 +1,2 @@\n'));
         expect(DIM).toHaveBeenCalledTimes(2);
         expect(DIM).toHaveBeenCalledWith('  line one');
         expect(DIM).toHaveBeenCalledWith('  line two');
-        expect(output).toContain('CYAN(\n@@ -1,2 +1,2 @@\n)');
+        expect(output).toContain(xterm.cyan('\n@@ -1,2 +1,2 @@\n'));
     });
 
     test('should format differences between strings', () => {
@@ -105,13 +112,13 @@ describe('diffStrings', () => {
             return [[ DiffTypes.EQUAL, lineA ]];
         });
 
-        diffStrings(a, b, result);
+        const output = diffStrings(a, b, result);
 
-        expect(CYAN).toHaveBeenCalledWith('\n@@ -1,3 +1,3 @@\n');
+        expect(output).toContain(xterm.cyan('\n@@ -1,3 +1,3 @@\n'));
         expect(DIM).toHaveBeenCalledWith('  line one');
         expect(DIM).toHaveBeenCalledWith('  line three');
-        expect(EXPECTED).toHaveBeenCalledWith('- INVERSE(line )line');
-        expect(RECEIVED).toHaveBeenCalledWith('+ INVERSE(changed )line');
+        expect(output).toContain(xterm.oliveGreen(`- ${ xterm.inverse('line ') }line`));
+        expect(output).toContain(xterm.lightCoral(`+ ${ xterm.inverse('changed ') }line`));
     });
 
     test('should apply semantic cleanup when clean=true', () => {
@@ -155,10 +162,10 @@ describe('diffStrings', () => {
             [ DiffTypes.INSERT, 'line two' ]
         ]);
 
-        diffStrings(a, b, result);
+        const output = diffStrings(a, b, result);
 
-        expect(EXPECTED).toHaveBeenCalled();
-        expect(RECEIVED).toHaveBeenCalled();
+        expect(output).toContain(xterm.oliveGreen('- '));
+        expect(output).toContain(xterm.lightCoral(`+ ${ xterm.inverse('line two') }`));
     });
 
     test('should handle different length inputs', () => {
@@ -168,10 +175,10 @@ describe('diffStrings', () => {
 
         xJet.mock(diffStringsRaw).mockReturnValue([[ DiffTypes.EQUAL, 'line three' ]]);
 
-        diffStrings(a, b, result);
+        const output = diffStrings(a, b, result);
 
         // The third line should be shown as added
-        expect(RECEIVED).toHaveBeenCalledWith('+ line three');
+        expect(output).toContain(xterm.lightCoral('+ line three'));
     });
 
     test('should return joined result array as string', () => {
@@ -199,10 +206,10 @@ describe('diffComponent', () => {
     test('should display type differences when types are different', () => {
         xJet.mock(serialize).mockReturnValue([]);
         xJet.mock(diffLinesRaw).mockReturnValue([]);
-        diffComponent(42, 'string value');
+        const output = diffComponent(42, 'string value');
 
-        expect(EXPECTED).toHaveBeenCalledWith('number');
-        expect(RECEIVED).toHaveBeenCalledWith('string');
+        expect(output).toContain(`Expected type: ${ xterm.oliveGreen('number') }`);
+        expect(output).toContain(`Received type: ${ xterm.lightCoral('string') }`);
     });
 
     test('should use specialized string comparison for string values', () => {
@@ -215,7 +222,7 @@ describe('diffComponent', () => {
 
         // Verification will depend on how diffStrings processes the values
         // and we should see the result in the output
-        expect(result).toContain('CYAN(');
+        expect(result).toContain('@@ -1,');
         // Further verification can be done depending on what diffStrings produces
     });
 
@@ -237,17 +244,17 @@ describe('diffComponent', () => {
             [ DiffTypes.EQUAL, '}' ]
         ]);
 
-        diffComponent(a, b);
+        const output = diffComponent(a, b);
 
         expect(serialize).toHaveBeenCalledTimes(2);
         expect(serialize).toHaveBeenCalledWith(a);
         expect(serialize).toHaveBeenCalledWith(b);
         expect(diffLinesRaw).toHaveBeenCalledWith(serializedA, serializedB);
-        expect(CYAN).toHaveBeenCalledWith('\n@@ -1,4 +1,4 @@\n');
+        expect(output).toContain(xterm.cyan('\n@@ -1,4 +1,4 @@\n'));
         expect(DIM).toHaveBeenCalledWith('  Object {');
         expect(DIM).toHaveBeenCalledWith('    name: "test",');
-        expect(EXPECTED).toHaveBeenCalledWith('-   value: 123');
-        expect(RECEIVED).toHaveBeenCalledWith('+   value: 456');
+        expect(output).toContain(xterm.oliveGreen('-   value: 123'));
+        expect(output).toContain(xterm.lightCoral('+   value: 456'));
         expect(DIM).toHaveBeenCalledWith('  }');
     });
 
@@ -279,13 +286,13 @@ describe('diffComponent', () => {
             [ DiffTypes.EQUAL, ']' ]
         ]);
 
-        diffComponent(a, b);
+        const output = diffComponent(a, b);
 
         expect(DIM).toHaveBeenCalledWith('  Array [');
         expect(DIM).toHaveBeenCalledWith('    1,');
         expect(DIM).toHaveBeenCalledWith('    2,');
-        expect(EXPECTED).toHaveBeenCalledWith('-   3');
-        expect(RECEIVED).toHaveBeenCalledWith('+   4');
+        expect(output).toContain(xterm.oliveGreen('-   3'));
+        expect(output).toContain(xterm.lightCoral('+   4'));
         expect(DIM).toHaveBeenCalledWith('  ]');
     });
 
@@ -308,16 +315,16 @@ describe('diffComponent', () => {
             [ DiffTypes.EQUAL, '}' ]
         ]);
 
-        diffComponent(a, b);
+        const output = diffComponent(a, b);
 
         // Verify type difference header is not added
-        expect(EXPECTED).not.toHaveBeenCalledWith('Object');
+        expect(output).not.toContain('Expected type:');
 
         // Verify diff formatting is applied correctly
         expect(DIM).toHaveBeenCalledWith('  Object {');
         expect(DIM).toHaveBeenCalledWith('    nested: Object {');
-        expect(EXPECTED).toHaveBeenCalledWith('-     value: 1');
-        expect(RECEIVED).toHaveBeenCalledWith('+     value: 2');
+        expect(output).toContain(xterm.oliveGreen('-     value: 1'));
+        expect(output).toContain(xterm.lightCoral('+     value: 2'));
     });
 
     test('should return correct output for empty strings', () => {
@@ -326,14 +333,14 @@ describe('diffComponent', () => {
 
         const result = diffComponent(a, b);
 
-        expect(result).toContain('CYAN(\n@@ -1,1 +1,1 @@\n)');
+        expect(result).toContain(xterm.cyan('\n@@ -1,1 +1,1 @@\n'));
     });
 
     test('should handle null and undefined values', () => {
-        diffComponent(null, undefined);
+        const output = diffComponent(null, undefined);
 
-        expect(EXPECTED).toHaveBeenCalledWith('null');
-        expect(RECEIVED).toHaveBeenCalledWith('undefined');
+        expect(output).toContain(`Expected type: ${ xterm.oliveGreen('null') }`);
+        expect(output).toContain(`Received type: ${ xterm.lightCoral('undefined') }`);
     });
 
     test('should handle boolean values', () => {
@@ -351,10 +358,10 @@ describe('diffComponent', () => {
             [ DiffTypes.INSERT, 'false' ]
         ]);
 
-        diffComponent(a, b);
+        const output = diffComponent(a, b);
 
-        expect(EXPECTED).toHaveBeenCalledWith('- true');
-        expect(RECEIVED).toHaveBeenCalledWith('+ false');
+        expect(output).toContain(xterm.oliveGreen('- true'));
+        expect(output).toContain(xterm.lightCoral('+ false'));
     });
 
     test('should handle Date objects', () => {
@@ -372,10 +379,10 @@ describe('diffComponent', () => {
             [ DiffTypes.INSERT, 'Date "2023-02-01T00:00:00.000Z"' ]
         ]);
 
-        diffComponent(a, b);
+        const output = diffComponent(a, b);
 
-        expect(EXPECTED).toHaveBeenCalledWith('- Date "2023-01-01T00:00:00.000Z"');
-        expect(RECEIVED).toHaveBeenCalledWith('+ Date "2023-02-01T00:00:00.000Z"');
+        expect(output).toContain(xterm.oliveGreen('- Date "2023-01-01T00:00:00.000Z"'));
+        expect(output).toContain(xterm.lightCoral('+ Date "2023-02-01T00:00:00.000Z"'));
     });
 
     test('should correctly format multi-line string differences', () => {
@@ -386,7 +393,7 @@ describe('diffComponent', () => {
         // which is already tested separately
         const result = diffComponent(a, b);
 
-        expect(result).toContain('CYAN(');
+        expect(result).toContain('@@ -1,');
         // We can't make more specific assertions without knowing the exact implementation details
     });
 
@@ -410,10 +417,10 @@ describe('diffComponent', () => {
             [ DiffTypes.EQUAL, ']' ]
         ]);
 
-        diffComponent(a, b);
+        const output = diffComponent(a, b);
 
-        expect(EXPECTED).toHaveBeenCalledWith('-     name: "item1"');
-        expect(RECEIVED).toHaveBeenCalledWith('+     name: "modified"');
+        expect(output).toContain(xterm.oliveGreen('-     name: "item1"'));
+        expect(output).toContain(xterm.lightCoral('+     name: "modified"'));
     });
 
     test('should return correctly formatted output when adding new properties', () => {
@@ -434,11 +441,11 @@ describe('diffComponent', () => {
             [ DiffTypes.EQUAL, '}' ]
         ]);
 
-        diffComponent(a, b);
+        const output = diffComponent(a, b);
 
-        expect(EXPECTED).toHaveBeenCalledWith('-   id: 1');
-        expect(RECEIVED).toHaveBeenCalledWith('+   id: 1,');
-        expect(RECEIVED).toHaveBeenCalledWith('+   name: "new property"');
+        expect(output).toContain(xterm.oliveGreen('-   id: 1'));
+        expect(output).toContain(xterm.lightCoral('+   id: 1,'));
+        expect(output).toContain(xterm.lightCoral('+   name: "new property"'));
     });
 });
 
@@ -519,7 +526,7 @@ describe('diffArgs', () => {
         xJet.clearAllMocks();
     });
 
-    test('returns DIM for equal values', () => {
+    test('returns the dim style for equal values', () => {
         xJet.mock(serialize).mockReturnValueOnce([ '1' ]).mockReturnValueOnce([ '1' ]);
         xJet.mock(diffLinesRaw).mockReturnValue([[ DiffTypes.EQUAL, '1' ]]);
 
@@ -529,7 +536,7 @@ describe('diffArgs', () => {
         expect(DIM).toHaveBeenCalledWith('1');
     });
 
-    test('returns RECEIVED for inserted values', () => {
+    test('returns the received color for inserted values', () => {
         xJet.mock(serialize).mockReturnValueOnce([ '1' ]).mockReturnValueOnce([ '1', '2' ]);
         xJet.mock(diffLinesRaw).mockReturnValue([
             [ DiffTypes.EQUAL, '1' ],
@@ -538,8 +545,7 @@ describe('diffArgs', () => {
 
         const result = diffArgs([ 1 ], [ 1, 2 ]);
 
-        expect(result).toEqual([ 'DIM(1)', 'RECEIVED(2)' ]);
-        expect(RECEIVED).toHaveBeenCalledWith('2');
+        expect(result).toEqual([ 'DIM(1)', xterm.lightCoral('2') ]);
     });
 
     test('preserves trailing commas correctly', () => {
@@ -551,9 +557,8 @@ describe('diffArgs', () => {
 
         const result = diffArgs([ 'a' ], [ 'a', 'b' ]);
 
-        expect(result).toEqual([ 'DIM(a),', 'RECEIVED(b),' ]);
+        expect(result).toEqual([ 'DIM(a),', `${ xterm.lightCoral('b') },` ]);
         expect(DIM).toHaveBeenCalledWith('a');
-        expect(RECEIVED).toHaveBeenCalledWith('b');
     });
 
     test('returns empty array when no diffs', () => {
@@ -563,5 +568,58 @@ describe('diffArgs', () => {
         const result = diffArgs([], []);
 
         expect(result).toEqual([]);
+    });
+});
+
+describe('the lines that only one side of a string diff has', () => {
+    test('should show an expected line that the received string lacks', () => {
+        const output = diffStrings('line1\nline2\nline3', 'line1\nline2', []);
+
+        expect(output).toContain(xterm.oliveGreen('- line3'));
+    });
+
+    test('should show a received line that the expected string lacks', () => {
+        const output = diffStrings('line1', 'line1\nline2', []);
+
+        expect(output).toContain(xterm.lightCoral('+ line2'));
+    });
+});
+
+describe('the arrays that normalizeAsymmetric returns', () => {
+    test('should keep the length of each array', () => {
+        const [ a, b ] = <Array<Array<unknown>>> normalizeAsymmetric([ 1, 2, 3 ], [ 1, 3 ]);
+
+        expect(a).toHaveLength(3);
+        expect(b).toHaveLength(2);
+    });
+});
+
+describe('the values that normalizeAsymmetric leaves intact', () => {
+    beforeEach(() => {
+        xJet.restoreAllMocks();
+    });
+
+    test('should return a circular pair without recursing forever', () => {
+        const a: Record<string, unknown> = { v: 1 };
+        a.self = a;
+        const b: Record<string, unknown> = { v: 2 };
+        b.self = b;
+
+        expect(() => normalizeAsymmetric(a, b)).not.toThrow();
+    });
+
+    test('should keep a Set and a Map as they are', () => {
+        const set = new Set([ 1 ]);
+        const map = new Map([[ 'k', 1 ]]);
+
+        expect(normalizeAsymmetric(set, new Set([ 2 ]))[0]).toBe(set);
+        expect(normalizeAsymmetric(map, new Map([[ 'k', 2 ]]))[0]).toBe(map);
+    });
+
+    test('should print the content of two Sets in their diff', () => {
+        const output = diffComponent(new Set([ 1, 3 ]), new Set([ 1, 2 ]));
+
+        expect(output).toContain('Set {');
+        expect(output).not.toContain('Object {}');
     });
 });

@@ -342,3 +342,58 @@ describe('diffLinesRaw', () => {
         ]);
     });
 });
+
+describe('the diff limits on large inputs', () => {
+    const random = (length: number, seed: number): string => {
+        let state = seed;
+        let text = '';
+        for (let i = 0; i < length; i++) {
+            state = (state * 1103515245 + 12345) & 0x7fffffff;
+            text += String.fromCharCode(97 + (state % 26));
+        }
+
+        return text;
+    };
+
+    test('should report two large unrelated strings as one deletion and one insertion', () => {
+        const a = random(10_000, 1);
+        const b = random(10_000, 2);
+        const diffs = diffStringsRaw(a, b);
+
+        expect(diffs.filter(([ type ]) => type === DiffTypes.DELETE).map(([ , text ]) => text).join('')).toBe(a);
+        expect(diffs.filter(([ type ]) => type === DiffTypes.INSERT).map(([ , text ]) => text).join('')).toBe(b);
+    });
+
+    test('should keep the common prefix and suffix around a large changed middle', () => {
+        const diffs = diffStringsRaw(`start ${ random(8_000, 3) } end`, `start ${ random(8_000, 4) } end`);
+
+        expect(diffs[0]).toEqual([ DiffTypes.EQUAL, 'start ' ]);
+        expect(diffs.at(-1)).toEqual([ DiffTypes.EQUAL, ' end' ]);
+    });
+});
+
+describe('the lines that diffLinesRaw reports', () => {
+    test('should leave the input arrays unchanged', () => {
+        const a = [ 'x: 1', 'y: 2' ];
+        const b = [ 'q: 9,', 'y: 2' ];
+        diffLinesRaw(a, b);
+
+        expect(a).toEqual([ 'x: 1', 'y: 2' ]);
+        expect(b).toEqual([ 'q: 9,', 'y: 2' ]);
+    });
+
+    test('should report a changed line without a comma that it never had', () => {
+        expect(diffLinesRaw([ 'x: 1', 'y: 2' ], [ 'q: 9,', 'y: 2' ])).toEqual([
+            [ DiffTypes.DELETE, 'x: 1' ],
+            [ DiffTypes.INSERT, 'q: 9,' ],
+            [ DiffTypes.EQUAL, 'y: 2' ]
+        ]);
+    });
+
+    test('should report a matched pair with the line that carries the comma', () => {
+        expect(diffLinesRaw([ 'a,', 'b' ], [ 'a', 'b' ])).toEqual([
+            [ DiffTypes.EQUAL, 'a,' ],
+            [ DiffTypes.EQUAL, 'b' ]
+        ]);
+    });
+});

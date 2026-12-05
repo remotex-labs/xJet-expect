@@ -2,10 +2,11 @@
  * Imports
  */
 
+import { xterm } from '@remotex-labs/xansi';
+import { DIM } from '@components/color.component';
 import { serialize } from '@components/serialize.component';
 import { cleanupSemantic } from '@diff/components/semantic.component';
 import { asymmetricMatch, isAsymmetric } from '@components/object.component';
-import { CYAN, DIM, EXPECTED, INVERSE, RECEIVED } from '@components/color.component';
 import { diffLinesRaw, diffStringsRaw, DiffTypes } from '@diff/providers/string.provider';
 
 /**
@@ -64,7 +65,7 @@ export function getType(value: unknown): string {
  * @returns A tuple of strings with aligned and marked differences.
  *
  * @remarks
- * - The result uses `INVERSE` formatting for added or removed segments.
+ * - The result uses `xterm.inverse` formatting for added or removed segments.
  * - Matching segments are preserved as-is.
  * - Empty strings are replaced with a tab (`\t`) to ensure diffing is stable.
  *
@@ -89,9 +90,9 @@ export function normalizeStrings(a: string, b: string, clean: boolean = true): [
             resultA += text;
             resultB += text;
         } else if (type === DiffTypes.DELETE) {
-            resultA += INVERSE(text);
+            resultA += xterm.inverse(text);
         } else if (type === DiffTypes.INSERT) {
-            resultB += INVERSE(text);
+            resultB += xterm.inverse(text);
         }
     }
 
@@ -107,30 +108,33 @@ export function normalizeStrings(a: string, b: string, clean: boolean = true): [
  *
  * @param a - The first array to normalize.
  * @param b - The second array to normalize.
+ * @param seen - The objects already normalized on the current path, which stop a circular structure
  * @returns A tuple containing the normalized arrays.
  *
  * @remarks
  * - Elements are normalized using {@link normalizeAsymmetric}.
- * - The result is the same reference as the original arrays, modified in-place.
- * - The resulting arrays will have the same length, equal to the longer of the two.
+ * - Both arrays are copied, so the originals stay unchanged.
+ * - Only the indexes that both arrays have are normalized, and each copy keeps the length of its original.
  *
  * @example
  * ```ts
- * const [a, b] = normalizeArrays([1, 2], [1, xExpect.any(Number)]);
+ * const [a, b] = normalizeArrays([1, 2], [1, expect.any(Number)]);
  * // a: [1, 2]
  * // b: [1, 2]
  * ```
  *
- * @since 1.0.0
+ * @since 3.0.0
  */
 
-export function normalizeArrays(a: Array<unknown>, b: Array<unknown>): [ Array<unknown>, Array<unknown> ] {
+export function normalizeArrays(
+    a: Array<unknown>, b: Array<unknown>, seen: WeakSet<object> = new WeakSet()
+): [ Array<unknown>, Array<unknown> ] {
     const aResult = [ ...a ];
     const bResult = [ ...b ];
 
-    const len = Math.max(a.length, b.length);
+    const len = Math.min(a.length, b.length);
     for (let i = 0; i < len; i++) {
-        [ aResult[i], bResult[i] ] = normalizeAsymmetric(a[i], b[i]);
+        [ aResult[i], bResult[i] ] = normalizeAsymmetric(a[i], b[i], true, seen);
     }
 
     return [ aResult, bResult ];
@@ -144,6 +148,7 @@ export function normalizeArrays(a: Array<unknown>, b: Array<unknown>): [ Array<u
  *
  * @param a - The first object to normalize.
  * @param b - The second object to normalize.
+ * @param seen - The objects already normalized on the current path, which stop a circular structure
  * @returns A tuple containing the normalized objects.
  *
  * @remarks
@@ -154,7 +159,7 @@ export function normalizeArrays(a: Array<unknown>, b: Array<unknown>): [ Array<u
  *
  * @example
  * ```ts
- * const objA = { foo: xExpect.any(String), bar: 42 };
+ * const objA = { foo: expect.any(String), bar: 42 };
  * const objB = { foo: "hello", bar: 42 };
  *
  * const [a, b] = normalizeObjects(objA, objB);
@@ -162,17 +167,19 @@ export function normalizeArrays(a: Array<unknown>, b: Array<unknown>): [ Array<u
  * // b: { foo: "hello", bar: 42 }
  * ```
  *
- * @since 1.0.0
+ * @since 3.0.0
  */
 
-export function normalizeObjects(a: Record<string, unknown>, b: Record<string, unknown>): [ Record<string, unknown>, Record<string, unknown> ] {
+export function normalizeObjects(
+    a: Record<string, unknown>, b: Record<string, unknown>, seen: WeakSet<object> = new WeakSet()
+): [ Record<string, unknown>, Record<string, unknown> ] {
     const aResult = { ...a };
     const bResult = { ...b };
 
     const keys = new Set([ ...Object.keys(a), ...Object.keys(b) ]);
     for (const key of keys) {
         if (key in a && key in b) {
-            [ aResult[key], bResult[key] ] = normalizeAsymmetric(a[key], b[key]);
+            [ aResult[key], bResult[key] ] = normalizeAsymmetric(a[key], b[key], true, seen);
         }
     }
 
@@ -185,9 +192,13 @@ export function normalizeObjects(a: Record<string, unknown>, b: Record<string, u
  * @param a - The first string (original content) to compare
  * @param b - The second string (modified content) to compare
  * @param clean - Whether to apply semantic cleanup to diffs for improved readability
+ * @param seen - The objects already normalized on the current path, which stop a circular structure
  * @returns A formatted string containing the unified diff representation
  *
  * @remarks
+ * An object that is already on the current path is returned as it is, so a circular value never recurses forever.
+ * Only arrays and plain objects are copied and normalized.
+ * A Map, a Set, a Date, or any other built-in keeps its own type, so the diff prints its real content.
  * This function generates a git-style unified diff output with syntax highlighting
  * for easy readability. It processes the input strings as follows:
  *
@@ -222,10 +233,12 @@ export function normalizeObjects(a: Record<string, unknown>, b: Record<string, u
  * @see diffStringsRaw - The underlying function that generates the raw diff data
  * @see DiffTypes - Enum defining the types of diff operations
  *
- * @since 1.0.0
+ * @since 3.0.0
  */
 
-export function normalizeAsymmetric(a: unknown, b: unknown, clean: boolean = true): [ unknown, unknown ] {
+export function normalizeAsymmetric(
+    a: unknown, b: unknown, clean: boolean = true, seen: WeakSet<object> = new WeakSet()
+): [ unknown, unknown ] {
     if (a === b) return [ a, b ];
 
     const aType = typeof a;
@@ -243,11 +256,17 @@ export function normalizeAsymmetric(a: unknown, b: unknown, clean: boolean = tru
         return [ a, b ];
     }
 
+    if (seen.has(a as object)) return [ a, b ];
+    seen.add(a as object);
+
     if (Array.isArray(a) && Array.isArray(b)) {
-        return normalizeArrays(a, b);
+        return normalizeArrays(a, b, seen);
     }
 
-    return normalizeObjects(a as Record<string, unknown>, b as Record<string, unknown>);
+    const tag = Object.prototype.toString.call(a);
+    if (tag !== '[object Object]' || tag !== Object.prototype.toString.call(b)) return [ a, b ];
+
+    return normalizeObjects(a as Record<string, unknown>, b as Record<string, unknown>, seen);
 }
 
 /**
@@ -300,7 +319,7 @@ export function normalizeAsymmetric(a: unknown, b: unknown, clean: boolean = tru
 export function diffStrings(a: string, b: string, result: Array<string>, clean: boolean = true): string {
     const aLines = a.split('\n');
     const bLines = b.split('\n');
-    result.push(CYAN(`\n@@ -1,${ aLines.length } +1,${ bLines.length } @@\n`));
+    result.push(xterm.cyan(`\n@@ -1,${ aLines.length } +1,${ bLines.length } @@\n`));
 
     const max = Math.max(aLines.length, bLines.length);
     for (let i = 0; i < max; i++) {
@@ -312,30 +331,12 @@ export function diffStrings(a: string, b: string, result: Array<string>, clean: 
             continue;
         }
 
-        const expectedLine = [];
-        const receivedLine = [];
+        const [ expectedLine, receivedLine ] = lineA !== undefined && lineB !== undefined
+            ? normalizeStrings(lineA, lineB, clean)
+            : [ lineA, lineB ];
 
-        if (lineA !== undefined && lineB !== undefined) {
-            let diffs = diffStringsRaw(lineA || '\t', lineB || '\t');
-            if (clean) diffs = cleanupSemantic(diffs);
-
-            for (const [ type, text ] of diffs) {
-                if (type === DiffTypes.EQUAL) {
-                    expectedLine.push(text);
-                    receivedLine.push(text);
-                } else if (type === DiffTypes.DELETE) {
-                    expectedLine.push(INVERSE(text));
-                } else if (type === DiffTypes.INSERT) {
-                    receivedLine.push(INVERSE(text));
-                }
-            }
-        }
-
-        if (lineA === undefined) receivedLine.push(lineB);
-        if (!lineB === undefined) expectedLine.push(lineA);
-
-        if (expectedLine.length > 0) result.push(EXPECTED(`- ${ expectedLine.join('') }`));
-        if (receivedLine.length > 0) result.push(RECEIVED(`+ ${ receivedLine.join('') }`));
+        if (expectedLine !== undefined) result.push(xterm.oliveGreen(`- ${ expectedLine }`));
+        if (receivedLine !== undefined) result.push(xterm.lightCoral(`+ ${ receivedLine }`));
     }
 
     return result.join('\n');
@@ -348,7 +349,7 @@ export function diffStrings(a: string, b: string, result: Array<string>, clean: 
  * @param b - The received value or argument list.
  * @returns An array of strings representing the colorized diff, with:
  * - Equal values dimmed using {@link DIM}.
- * - Inserted (extra) values highlighted using {@link RECEIVED}.
+ * - Inserted (extra) values highlighted using `xterm.lightCoral`.
  * - Trailing commas preserved and appended after diff highlighting.
  *
  * @remarks
@@ -404,7 +405,7 @@ export function diffArgs(a: unknown, b: unknown): Array<string> {
         }
 
         if (type === DiffTypes.EQUAL) result.push(DIM(value) + comma);
-        else if (type === DiffTypes.INSERT) result.push(RECEIVED(value) + comma);
+        else if (type === DiffTypes.INSERT) result.push(xterm.lightCoral(value) + comma);
     }
 
     return result;
@@ -468,8 +469,8 @@ export function diffComponent(a: unknown, b: unknown, clean: boolean = true): st
     const result: Array<string> = [];
 
     if (aType !== bType) {
-        result.push('Expected type: ' + EXPECTED(aType));
-        result.push('Received type: ' + RECEIVED(bType));
+        result.push('Expected type: ' + xterm.oliveGreen(aType));
+        result.push('Received type: ' + xterm.lightCoral(bType));
     }
 
     if (aType === 'string' && bType === 'string') {
@@ -479,13 +480,13 @@ export function diffComponent(a: unknown, b: unknown, clean: boolean = true): st
     const [ aNormalize, bNormalize ] = normalizeAsymmetric(a, b, clean);
     const aLines = serialize(aNormalize);
     const bLines = serialize(bNormalize);
-    result.push(CYAN(`\n@@ -1,${ aLines.length } +1,${ bLines.length } @@\n`));
+    result.push(xterm.cyan(`\n@@ -1,${ aLines.length } +1,${ bLines.length } @@\n`));
 
     const diffs = diffLinesRaw(aLines, bLines);
     for (const [ type, line ] of diffs) {
         if (type === DiffTypes.EQUAL) result.push(DIM(`  ${ line }`));
-        else if (type === DiffTypes.DELETE) result.push(EXPECTED(`- ${ line }`));
-        else if (type === DiffTypes.INSERT) result.push(RECEIVED(`+ ${ line }`));
+        else if (type === DiffTypes.DELETE) result.push(xterm.oliveGreen(`- ${ line }`));
+        else if (type === DiffTypes.INSERT) result.push(xterm.lightCoral(`+ ${ line }`));
     }
 
     return result.join('\n');

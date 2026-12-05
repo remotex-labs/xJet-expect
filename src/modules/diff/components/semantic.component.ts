@@ -43,57 +43,35 @@ import { DiffTypes } from '@diff/providers/string.provider';
  */
 
 export function cleanupSemantic(diffs: Array<DiffSegmentType>): Array<DiffSegmentType> {
-    let delBuf: string[] = [];
-    let insBuf: string[] = [];
+    let deleted = '';
+    let inserted = '';
     const result: Array<DiffSegmentType> = [];
+    const isEdit = (segment?: DiffSegmentType): boolean =>
+        segment !== undefined && (segment[0] === DiffTypes.DELETE || segment[0] === DiffTypes.INSERT);
 
-    const flushBuffers = (): void => {
-        if (delBuf.length) {
-            result.push([ DiffTypes.DELETE, delBuf.join('') ]);
-            delBuf = [];
-        }
-        if (insBuf.length) {
-            result.push([ DiffTypes.INSERT, insBuf.join('') ]);
-            insBuf = [];
-        }
+    const flush = (): void => {
+        if (deleted) result.push([ DiffTypes.DELETE, deleted ]);
+        if (inserted) result.push([ DiffTypes.INSERT, inserted ]);
+        deleted = '';
+        inserted = '';
     };
 
     for (let i = 0; i < diffs.length; i++) {
         const [ type, text ] = diffs[i];
-
-        if (type === DiffTypes.EQUAL) {
-            if (text.length <= 1) {
-                const prevType = i > 0 ? diffs[i - 1][0] : null;
-                const nextType = i + 1 < diffs.length ? diffs[i + 1][0] : null;
-                const isEdit = (t: DiffTypes | null): boolean =>
-                    t === DiffTypes.DELETE || t === DiffTypes.INSERT;
-
-                // Merge if surrounded by any edits (delete or insert)
-                const surroundedByEdit = isEdit(prevType) && isEdit(nextType);
-
-                if (surroundedByEdit) {
-                    for (const ch of text) {
-                        delBuf.push(ch);
-                        insBuf.push(ch);
-                    }
-                    continue;
-                }
-            }
-
-            // Otherwise flush and keep equal
-            flushBuffers();
-            result.push([ DiffTypes.EQUAL, text ]);
-        } else if (type === DiffTypes.DELETE) {
-            for (const ch of text) delBuf.push(ch);
+        if (type === DiffTypes.DELETE) {
+            deleted += text;
         } else if (type === DiffTypes.INSERT) {
-            for (const ch of text) insBuf.push(ch);
+            inserted += text;
+        } else if (type === DiffTypes.EQUAL && text.length <= 1 && isEdit(diffs[i - 1]) && isEdit(diffs[i + 1])) {
+            deleted += text;
+            inserted += text;
         } else {
-            flushBuffers();
+            flush();
             result.push([ type, text ]);
         }
     }
 
-    flushBuffers();
+    flush();
 
     return result;
 }
