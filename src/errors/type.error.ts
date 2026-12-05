@@ -8,10 +8,10 @@ import type { OptionsTypeErrorInterface } from '@errors/interfaces/type-error.in
  * Imports
  */
 
+import { xterm } from '@remotex-labs/xansi';
 import { xJetBaseError } from '@errors/base.error';
 import { serialize } from '@components/serialize.component';
 import { composeStatement } from '@components/format.component';
-import { EXPECTED, RECEIVED } from '@components/color.component';
 
 /**
  * Error class for type mismatches and validation failures.
@@ -24,7 +24,7 @@ import { EXPECTED, RECEIVED } from '@components/color.component';
  * - A specific error message describing the issue
  * - Type and value information for both expected and received values when available
  *
- * Color highlighting (via EXPECTED and RECEIVED) is applied to make the
+ * Color highlighting (`xterm.oliveGreen` and `xterm.lightCoral`) is applied to make the
  * differences stand out in terminal output.
  *
  * @see xJetBaseError
@@ -61,14 +61,14 @@ export class xJetTypeError extends xJetBaseError {
         if (options.expected) {
             if(options.expected.type) lines.push(`Expected has type:  ${ options.expected.type }`);
             lines.push(`Expected has value: ${
-                EXPECTED(serialize(options.expected.value).join('\n'))
+                xterm.oliveGreen(serialize(options.expected.value).join('\n'))
             }`);
         }
 
         if (options.received) {
             if(options.received.type) lines.push(`Received has type:  ${ options.received.type }`);
             lines.push(`Received has value: ${
-                RECEIVED(serialize(options.received.value).join('\n'))
+                xterm.lightCoral(serialize(options.received.value).join('\n'))
             }`);
         }
 
