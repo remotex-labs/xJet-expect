@@ -125,3 +125,15 @@ describe('ObjectContainingPattern', () => {
         });
     });
 });
+
+describe('the values that objectContaining never matches', () => {
+    test.each(
+        { case: 'a number', value: 5 },
+        { case: 'a string', value: 'a' },
+        { case: 'an array', value: [ 1 ] },
+        { case: 'undefined', value: undefined }
+    )('should reject $case, even when inverted', ({ value }: any) => {
+        expect(ObjectContainingPattern.create(false, { a: 1 }).matches(value)).toBe(false);
+        expect(ObjectContainingPattern.create(true, { a: 1 }).matches(value)).toBe(false);
+    });
+});

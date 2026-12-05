@@ -108,3 +108,10 @@ describe('ArrayContainingPattern', () => {
         });
     });
 });
+
+describe('the empty sample of arrayContaining', () => {
+    test('should match any value, as Jest does', () => {
+        expect(ArrayContainingPattern.create(false, []).matches(5)).toBe(true);
+        expect(ArrayContainingPattern.create(false, []).matches([ 1 ])).toBe(true);
+    });
+});

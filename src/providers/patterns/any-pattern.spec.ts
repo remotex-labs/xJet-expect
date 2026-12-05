@@ -112,3 +112,21 @@ describe('AnyPattern', () => {
         });
     });
 });
+
+describe('the constructors that AnyPattern treats as built-ins', () => {
+    test('should match a user class named String through instanceof', () => {
+        const String = class {};
+        const pattern = AnyPattern.create(String);
+
+        expect(pattern.matches('text')).toBe(false);
+        expect(pattern.matches(new String())).toBe(true);
+    });
+
+    test('should match a user class named toString through instanceof', () => {
+        const named = { toString: class {} };
+        const pattern = AnyPattern.create(named.toString);
+
+        expect(pattern.matches({})).toBe(false);
+        expect(pattern.matches(new named.toString())).toBe(true);
+    });
+});

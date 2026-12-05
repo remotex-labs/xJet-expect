@@ -2,9 +2,7 @@
  * Imports
  */
 
-import { serialize } from '@components/serialize.component';
 import { AbstractPattern } from '@patterns/abstract.pattern';
-import { equals, isAsymmetric } from '@components/object.component';
 
 /**
  * Asymmetric matcher that checks if every element in an array matches a given matcher or value.
@@ -19,7 +17,7 @@ import { equals, isAsymmetric } from '@components/object.component';
  *
  * @example
  * ```ts
- * xExpect(value).toEqual(xExpect.arrayOf(42));
+ * expect(value).toEqual(expect.arrayOf(42));
  * ```
  *
  * @since 1.0.0
@@ -73,57 +71,20 @@ export class ArrayOfPattern extends AbstractPattern {
     }
 
     /**
-     * Determines whether every element in the received array matches the expected matcher or value.
+     * Checks that every element of the received array matches the expected value.
      *
      * @param received - The array to test
+     * @returns `true` when every element matches, which includes an empty array
      *
-     * @returns True if all elements match; otherwise false (inverted if `isInverse` is true)
+     * @remarks
+     * A received value that is not an array never matches.
+     * {@link AbstractPattern.matches} calls this method and inverts the result for a `not` pattern.
      *
-     * @since 1.0.0
+     * @since 3.0.0
      */
 
-    matches(received: unknown): boolean {
-        if (!Array.isArray(received)) {
-            return this.applyInverse(false);
-        }
-
-        // Check every element matches elementMatcher
-        const allMatch = received.every((item) => this.matchElement(item, this.expected));
-
-        return this.applyInverse(allMatch);
+    protected test(received: unknown): boolean {
+        return Array.isArray(received) && received.every(item => this.matchValue(item, this.expected));
     }
 
-    /**
-     * Tests whether an item matches a matcher or equals a value, supporting asymmetric matchers.
-     *
-     * @param item - The actual item to test
-     * @param matcher - The matcher or value to compare against
-     *
-     * @returns True if the item matches the matcher or equals the value; otherwise false
-     *
-     * @since 1.0.0
-     */
-
-    private matchElement(item: unknown, matcher: unknown): boolean {
-        if (isAsymmetric(matcher)) return matcher.matches(item);
-
-        return equals(item, matcher);
-    }
-
-    /**
-     * Returns a string description of the expected matcher or value, supporting asymmetric matchers.
-     *
-     * @param value - The value to describe
-     *
-     * @returns A string description of the value
-     *
-     * @since 1.0.0
-     */
-
-    private describe(value: unknown): string {
-        if (isAsymmetric(value)) return value.expectedLabel;
-        if (typeof value === 'string') return `"${ value }"`;
-
-        return serialize(value, '').join(' ');
-    }
 }

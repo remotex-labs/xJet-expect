@@ -2,9 +2,8 @@
  * Imports
  */
 
-import { serialize } from '@components/serialize.component';
+import { hasKey } from '@components/object.component';
 import { AbstractPattern } from '@patterns/abstract.pattern';
-import { equals, isAsymmetric, hasKey } from '@components/object.component';
 
 /**
  * Asymmetric matcher that checks if an object contains the expected key-value pairs.
@@ -20,7 +19,7 @@ import { equals, isAsymmetric, hasKey } from '@components/object.component';
  *
  * @example
  * ```ts
- * xExpect(value).toEqual(xExpect.objectContaining({ foo: 'bar' }));
+ * expect(value).toEqual(expect.objectContaining({ foo: 'bar' }));
  * ```
  *
  * @since 1.0.0
@@ -74,59 +73,50 @@ export class ObjectContainingPattern extends AbstractPattern {
     }
 
     /**
-     * Determines whether the received object contains all expected key-value pairs.
+     * Determines whether the received value is an object that holds every expected key.
+     *
+     * @param received - The value to test
+     * @returns `false` for a non-object or an array, whether or not the pattern is inverted
+     *
+     * @remarks
+     * An array or a primitive never matches, not even under `expect.not.objectContaining`, as in Jest.
+     * Every other value goes through {@link AbstractPattern.matches}, which applies the inversion.
+     *
+     * @example
+     * ```ts
+     * Patterns.not.objectContaining({ a: 1 }).matches(5);        // false
+     * Patterns.not.objectContaining({ a: 1 }).matches({ a: 2 }); // true
+     * ```
+     *
+     * @since 1.0.0
+     */
+
+    override matches(received: unknown): boolean {
+        if (typeof received !== 'object' || Array.isArray(received)) return false;
+
+        return super.matches(received);
+    }
+
+    /**
+     * Checks that the received object holds every expected key with a matching value.
      *
      * @param received - The object to test
+     * @returns `true` when every expected key exists and its value matches
      *
-     * @returns True if all expected pairs are contained; otherwise false (inverted if `isInverse` is true)
+     * @remarks
+     * The received object may carry extra keys.
+     * A key on the prototype counts, as `hasKey` checks with `in`.
+     * {@link AbstractPattern.matches} calls this method and inverts the result for a `not` pattern.
      *
-     * @since 1.0.0
+     * @since 3.0.0
      */
 
-    matches(received: unknown): boolean {
-        if (typeof received !== 'object' || received === null) {
-            return this.applyInverse(false);
-        }
+    protected test(received: unknown): boolean {
+        if (typeof received !== 'object' || received === null) return false;
 
-        const allMatch = Object.keys(this.expected).every((key) => {
-            if (!hasKey(received, key)) return false;
-
-            return this.matchElement((received as Record<string, unknown>)[key], this.expected[key]);
-        });
-
-        return this.applyInverse(allMatch);
+        return Object.keys(this.expected).every(key =>
+            hasKey(received, key) && this.matchValue((received as Record<string, unknown>)[key], this.expected[key])
+        );
     }
 
-    /**
-     * Tests whether an item matches a matcher or equals a value, supporting asymmetric matchers.
-     *
-     * @param item - The actual item to test
-     * @param matcher - The matcher or value to compare against
-     *
-     * @returns True if the item matches the matcher or equals the value; otherwise false
-     *
-     * @since 1.0.0
-     */
-
-    private matchElement(item: unknown, matcher: unknown): boolean {
-        if (isAsymmetric(matcher)) return matcher.matches(item);
-
-        return equals(item, matcher);
-    }
-
-    /**
-     * Returns a string description of the expected value, supporting asymmetric matchers.
-     *
-     * @param value - The value to describe
-     *
-     * @returns A string description of the value
-     *
-     * @since 1.0.0
-     */
-
-    private describe(value: unknown): string {
-        if (isAsymmetric(value)) return value.expectedLabel;
-
-        return serialize(value, '').join(' ');
-    }
 }

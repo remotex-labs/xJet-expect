@@ -64,3 +64,9 @@ describe('StringContainingPattern', () => {
         });
     });
 });
+
+describe('the strings that stringContaining accepts', () => {
+    test('should accept a boxed String', () => {
+        expect(StringContainingPattern.create(false, 'b').matches(new String('abc'))).toBe(true);
+    });
+});
